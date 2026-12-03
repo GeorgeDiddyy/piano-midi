@@ -1,0 +1,10 @@
+{
+  "name": "acorduri-midi",
+  "version": "1.0.0",
+  "dependencies": {
+    "@capacitor-community/midi": "^6.0.0",
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0"
+  }
+}
