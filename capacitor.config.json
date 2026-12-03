@@ -1,0 +1,10 @@
+{
+  "appId": "com.acorduri.midi",
+  "appName": "Acorduri MIDI",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}
