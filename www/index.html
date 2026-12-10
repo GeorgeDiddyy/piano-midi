@@ -1486,6 +1486,70 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   applyNotationLabels();
 })();
 </script>
+ <script>
+(function(){
+  // 1. Stiluri pentru Dark Mode (activat când body are clasa "dark-ui") + bandă ceas sus
+  const s = document.createElement('style');
+  s.textContent = `
+    body::before { content:""; position:fixed; top:0; left:0; right:0; height:36px; background:#0f172a; z-index:9999; }
+    body.dark-ui { background: #121212 !important; color: #f5f5f5 !important; }
+    body.dark-ui .box { background: #1e1e1e !important; border-color: #333 !important; box-shadow: none !important; }
+    body.dark-ui .stat, body.dark-ui .metro-bar, body.dark-ui .lvl, body.dark-ui .tbtn-sm, body.dark-ui .kbar button, body.dark-ui .file-lbl, body.dark-ui .tb, body.dark-ui .nt, body.dark-ui .hbtn, body.dark-ui .pstep { background: #262626 !important; color: #e2e8f0 !important; border-color: #3f3f46 !important; }
+    body.dark-ui .lvl.on, body.dark-ui .tb.on, body.dark-ui .tbtn-sm.on, body.dark-ui .nt.sel { background: #1976d2 !important; color: #ffffff !important; border-color: #42a5f5 !important; }
+    body.dark-ui .kbar button.on, body.dark-ui .hbtn.on { background: #00796b !important; color: #ffffff !important; border-color: #26a69a !important; }
+    body.dark-ui .midi-st { background: #1a237e !important; color: #90caf9 !important; border-color: #283593 !important; }
+    body.dark-ui .pill { background: #1a241b !important; color: #81c784 !important; border-color: #4caf50 !important; }
+    body.dark-ui .pill.hit { background: #2e7d32 !important; color: #ffffff !important; }
+    body.dark-ui #cname { color: #64b5f6 !important; }
+    body.dark-ui #cinfo { color: #ffb74d !important; }
+    body.dark-ui #msg { color: #4caf50 !important; }
+    body.dark-ui .pbar, body.dark-ui .rng-track { background: #333 !important; }
+    body.dark-ui .adj { background: #333 !important; color: #fff !important; }
+    body.dark-ui .qa button { background: #2b1818 !important; color: #ef9a9a !important; border-color: #c62828 !important; }
+    body.dark-ui .qa button.qa-on { background: #1b5e20 !important; color: #a5d6a7 !important; }
+    body.dark-ui .g2 button:not(.main) { background: #333 !important; color: #fff !important; }
+    body.dark-ui #staff { background: #181818 !important; border-color: #333 !important; }
+    body.dark-ui #staff line { stroke: #cbd5e1 !important; }
+    body.dark-ui #staff text { fill: #f8fafc !important; stroke: #f8fafc !important; }
+    body.dark-ui #staff text[fill="#ffeb3b"], body.dark-ui #staff text[fill="#1d4ed8"] { fill: #ffeb3b !important; stroke: none !important; }
+  `;
+  document.head.appendChild(s);
+
+  // 2. Buton comutator Light / Dark lângă MIDI
+  let isDark = localStorage.getItem('piano_dark_mode') === '1';
+  if (isDark) document.body.classList.add('dark-ui');
+
+  const midiEl = document.getElementById('midiSt');
+  if (midiEl && midiEl.parentElement) {
+    const bTheme = document.createElement('button');
+    bTheme.className = 'tbtn-sm';
+    bTheme.textContent = isDark ? '☀️ Light' : '🌙 Dark';
+    bTheme.onclick = () => {
+      isDark = !isDark;
+      document.body.classList.toggle('dark-ui', isDark);
+      bTheme.textContent = isDark ? '☀️ Light' : '🌙 Dark';
+      try { localStorage.setItem('piano_dark_mode', isDark ? '1' : '0'); } catch(e) {}
+      drS();
+    };
+    midiEl.parentElement.appendChild(bTheme);
+  }
+
+  // 3. Ancorare exactă a Cheii Fa pe linia a 4-a (Fa3)
+  const _fixBassExact = drS;
+  drS = function() {
+    _fixBassExact();
+    const staffSvg = document.getElementById('staff');
+    if (!staffSvg) return;
+    const isGrand = (hand === 'B' || (synActive && synStaffMode > 0));
+    staffSvg.querySelectorAll('text').forEach(t => {
+      if (t.textContent.includes('\uD834\uDD22')) {
+        t.setAttribute('y', isGrand ? '163' : '77');
+      }
+    });
+  };
+  drS();
+})();
+ </script>
   
 </body>
 </html>
