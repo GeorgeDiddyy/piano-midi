@@ -1396,6 +1396,96 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   document.head.appendChild(s);
 })();
 </script>
+<script>
+(function(){
+  // 1. Repară poziția notelor în Cheia Fa
+  const _prevStepFor = stepFor;
+  stepFor = function(midi, st, clef) {
+    const res = _prevStepFor(midi, st, clef);
+    return clef === 'B' ? (res + 2) : res;
+  };
+
+  // 2. Ancorează Cheia Fa pe linia a 4-a și îngroașă liniile + cheile
+  const _prevDrSBass = drS;
+  drS = function() {
+    _prevDrSBass();
+    const staffSvg = document.getElementById('staff');
+    if (!staffSvg) return;
+    const isGrand = (hand === 'B' || (synActive && synStaffMode > 0));
+
+    staffSvg.querySelectorAll('line').forEach(ln => {
+      ln.setAttribute('stroke-width', '2.1');
+      ln.setAttribute('stroke', '#1e293b');
+    });
+
+    staffSvg.querySelectorAll('text').forEach(t => {
+      if (t.textContent.includes('\uD834\uDD22')) {
+        t.setAttribute('y', isGrand ? '151' : '65');
+        t.setAttribute('font-weight', '900');
+        t.setAttribute('stroke', '#0f172a');
+        t.setAttribute('stroke-width', '1.4');
+      } else if (t.textContent.includes('\uD834\uDD1E')) {
+        t.setAttribute('font-weight', '900');
+        t.setAttribute('stroke', '#0f172a');
+        t.setAttribute('stroke-width', '1.4');
+      }
+    });
+  };
+
+  // 3. Buton comutator Notație Românească (Do, Re, Mi) / Americană (C, D, E)
+  let useUsNotes = localStorage.getItem('piano_us_notes') === '1';
+  const roToUs = { 'Do':'C', 'Re':'D', 'Mi':'E', 'Fa':'F', 'Sol':'G', 'La':'A', 'Si':'B' };
+  const usToRo = { 'C':'Do', 'D':'Re', 'E':'Mi', 'F':'Fa', 'G':'Sol', 'A':'La', 'B':'Si' };
+
+  function convertNoteStr(str) {
+    if (!str) return str;
+    if (useUsNotes) {
+      return str.replace(/\b(Do|Re|Mi|Fa|Sol|La|Si)(#|b)?(\d*)\b/g, (_, n, acc, oct) => (roToUs[n] || n) + (acc || '') + (oct || ''));
+    } else {
+      return str.replace(/\b([CDEFGAB])(#|b)?(\d*)\b/g, (_, n, acc, oct) => (usToRo[n] || n) + (acc || '') + (oct || ''));
+    }
+  }
+
+  function applyNotationLabels() {
+    document.querySelectorAll('#piano .wlbl, #piano .blbl').forEach(el => {
+      el.textContent = convertNoteStr(el.textContent);
+    });
+    const staffSvg = document.getElementById('staff');
+    if (staffSvg) {
+      staffSvg.querySelectorAll('text').forEach(t => {
+        if (!t.textContent.includes('\uD834')) t.textContent = convertNoteStr(t.textContent);
+      });
+    }
+    ['cname', 'r1', 'r2'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = convertNoteStr(el.textContent);
+    });
+    document.querySelectorAll('#disp .pill').forEach(p => {
+      p.textContent = convertNoteStr(p.textContent);
+    });
+  }
+
+  const kbarEl = document.querySelector('.kbar');
+  if (kbarEl) {
+    const bNot = document.createElement('button');
+    bNot.textContent = useUsNotes ? 'US: C-D' : 'RO: Do-Re';
+    bNot.classList.toggle('on', useUsNotes);
+    bNot.onclick = () => {
+      useUsNotes = !useUsNotes;
+      try { localStorage.setItem('piano_us_notes', useUsNotes ? '1' : '0'); } catch(e) {}
+      bNot.textContent = useUsNotes ? 'US: C-D' : 'RO: Do-Re';
+      bNot.classList.toggle('on', useUsNotes);
+      applyNotationLabels();
+    };
+    kbarEl.insertBefore(bNot, kbarEl.firstElementChild);
+  }
+
+  const obsAll = new MutationObserver(() => { if (useUsNotes) applyNotationLabels(); });
+  obsAll.observe(document.body, { childList: true, subtree: true });
+  drS();
+  applyNotationLabels();
+})();
+</script>
   
 </body>
 </html>
