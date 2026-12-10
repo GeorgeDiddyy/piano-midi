@@ -1117,6 +1117,83 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   };
 })();
  </script>
+  <script>
+(function(){
+  const kbarEl = document.querySelector('.kbar');
+  const btnPr = document.getElementById('btnPressedStaff');
+  const staffEl = document.getElementById('staff');
+  if (!kbarEl || !btnPr || !staffEl) return;
+
+    const steps = Array.of(23, 17, 11, 5, 0);
+    
+  let stepIdx = 0;
+
+  const bIn = document.createElement('button');
+  bIn.textContent = '◀';
+  bIn.title = 'Apropie notele (spre acord)';
+  bIn.style.cssText = 'display:none;padding:5px 8px;background:#37474f;color:#fff;border-color:#607d8b;';
+
+  const bOut = document.createElement('button');
+  bOut.textContent = '▶';
+  bOut.title = 'Depărtează notele';
+  bOut.style.cssText = 'display:none;padding:5px 8px;background:#37474f;color:#fff;border-color:#607d8b;';
+
+  function applySeqSpacing() {
+    if (!btnPr.textContent.includes('Sir')) return;
+    const sp = steps[stepIdx];
+    const ellipses = Array.from(staffEl.querySelectorAll('ellipse'));
+    const texts = Array.from(staffEl.querySelectorAll('text')).filter(t => t.getAttribute('text-anchor') === 'middle' || t.dataset.seqLbl === '1');
+    const baseStart = sp === 0 ? 170 : 76;
+
+    ellipses.forEach((el, idx) => {
+      const targetCx = baseStart + idx * sp;
+      const oldCx = parseFloat(el.getAttribute('cx'));
+      const cy = parseFloat(el.getAttribute('cy'));
+      const dx = targetCx - oldCx;
+      el.setAttribute('cx', targetCx);
+      el.setAttribute('transform', 'rotate(-15 ' + targetCx + ' ' + cy + ')');
+
+      if (texts[idx]) {
+        texts[idx].dataset.seqLbl = '1';
+        if (sp === 0) {
+          texts[idx].setAttribute('x', targetCx + 13 + (idx % 2) * 20);
+          texts[idx].setAttribute('y', cy + 3);
+          texts[idx].setAttribute('text-anchor', 'start');
+        } else {
+          texts[idx].setAttribute('x', targetCx);
+          texts[idx].setAttribute('y', cy - 9);
+          texts[idx].setAttribute('text-anchor', 'middle');
+        }
+      }
+      staffEl.querySelectorAll('line').forEach(ln => {
+        const x1 = parseFloat(ln.getAttribute('x1')), x2 = parseFloat(ln.getAttribute('x2'));
+        if (x2 - x1 <= 26 && Math.abs((x1 + x2) / 2 - oldCx) < 3) {
+          ln.setAttribute('x1', x1 + dx);
+          ln.setAttribute('x2', x2 + dx);
+        }
+      });
+    });
+  }
+
+  bIn.onclick = () => { if (stepIdx < steps.length - 1) { stepIdx++; applySeqSpacing(); } };
+  bOut.onclick = () => { if (stepIdx > 0) { stepIdx--; applySeqSpacing(); } };
+
+  kbarEl.insertBefore(bIn, btnPr.nextSibling);
+  kbarEl.insertBefore(bOut, bIn.nextSibling);
+
+  const obsBtn = new MutationObserver(() => {
+    const isSir = btnPr.textContent.includes('Sir');
+    bIn.style.display = isSir ? 'inline-block' : 'none';
+    bOut.style.display = isSir ? 'inline-block' : 'none';
+  });
+  obsBtn.observe(btnPr, { childList: true, characterData: true, subtree: true });
+
+  const obsStaff = new MutationObserver(() => {
+    if (btnPr.textContent.includes('Sir') && stepIdx > 0) applySeqSpacing();
+  });
+  obsStaff.observe(staffEl, { childList: true });
+})();
+    </script>
   
 </body>
 </html>
