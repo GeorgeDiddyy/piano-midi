@@ -1543,7 +1543,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     const isGrand = (hand === 'B' || (synActive && synStaffMode > 0));
     staffSvg.querySelectorAll('text').forEach(t => {
       if (t.textContent.includes('\uD834\uDD22')) {
-        t.setAttribute('y', isGrand ? '167' : '81');
+        t.setAttribute('y', isGrand ? '169' : '83');
       }
     });
   };
