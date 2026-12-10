@@ -1194,6 +1194,76 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   obsStaff.observe(staffEl, { childList: true });
 })();
     </script>
+ <script>
+(function(){
+  const staffEl = document.getElementById('staff');
+  const btnPr = document.getElementById('btnPressedStaff');
+  const mChBtn = document.getElementById('mCh');
+  if (!staffEl || !btnPr || !mChBtn) return;
+
+  const pcMap = { 'Do':0, 'Do#':1, 'Reb':1, 'Re':2, 'Re#':3, 'Mib':3, 'Mi':4, 'Fa':5, 'Fa#':6, 'Solb':6, 'Sol':7, 'Sol#':8, 'Lab':8, 'La':9, 'La#':10, 'Sib':10, 'Si':11 };
+
+  function detectSeqChord() {
+    if (!mChBtn.textContent.includes('OFF') || !btnPr.textContent.includes('Sir')) return;
+    if (heldM && heldM.size > 0) return;
+
+    const texts = Array.from(staffEl.querySelectorAll('text')).filter(t => t.getAttribute('text-anchor') === 'middle' || t.dataset.seqLbl === '1');
+    const cn = document.getElementById('cname');
+    const ci = document.getElementById('cinfo');
+    const disp = document.getElementById('disp');
+
+    if (texts.length === 0) {
+      if (cn) cn.textContent = 'Mod Liber (Acorduri OFF)';
+      if (ci) ci.textContent = 'Apasă clapele pentru a vedea notele și acordul';
+      if (disp) disp.innerHTML = '';
+      return;
+    }
+
+    const noteNames = texts.map(t => t.textContent.trim()).filter(Boolean);
+    const pcs = Array.from(new Set(noteNames.map(n => pcMap[n]).filter(v => v !== undefined)));
+
+    if (disp) {
+      disp.innerHTML = '';
+      noteNames.forEach(n => {
+        const s = document.createElement('div');
+        s.className = 'pill hit';
+        s.textContent = n;
+        disp.appendChild(s);
+      });
+    }
+
+    let found = '';
+    if (pcs.length >= 2) {
+      const allTpls = T2.concat(T3, T4);
+      for (let rIdx = 0; rIdx < pcs.length; rIdx++) {
+        const rootPc = pcs[rIdx];
+        const ivs = pcs.map(p => (p - rootPc + 12) % 12).sort((a, b) => a - b);
+        for (const tpl of allTpls) {
+          const tplSet = Array.from(new Set(tpl.i.map(x => x % 12))).sort((a, b) => a - b);
+          if (tplSet.length === ivs.length && tplSet.every((v, i) => v === ivs[i])) {
+            const firstPc = pcMap[noteNames.at(0)];
+            const invTxt = (firstPc !== undefined && firstPc !== rootPc) ? ' (rast.)' : '';
+            found = PC_SH[rootPc] + ' ' + tpl.t + invTxt;
+            break;
+          }
+        }
+        if (found) break;
+      }
+    }
+
+    if (cn) cn.textContent = found ? ('Acord pe portativ: ' + found) : ('Note pe portativ: ' + noteNames.join(', '));
+    if (ci) ci.textContent = pcs.length >= 2 && !found ? 'Note libere pe portativ' : '';
+  }
+
+  new MutationObserver(() => setTimeout(detectSeqChord, 25)).observe(staffEl, { childList: true });
+  const pianoEl = document.getElementById('piano');
+  if (pianoEl) {
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => {
+      pianoEl.addEventListener(ev, () => setTimeout(detectSeqChord, 40), true);
+    });
+  }
+})();
+ </script>
   
 </body>
 </html>
