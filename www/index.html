@@ -989,6 +989,134 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   };
 })();
  </script>
+ <script>
+(function(){
+  // 1. Coborâm pagina sub bara de stare (ceas / baterie)
+  document.body.style.paddingTop = '42px';
+
+  // 2. Mărim puțin viewBox-ul portativului ca Cheia Sol să se vadă în întregime sus
+  const staffSvg = document.getElementById('staff');
+  if (staffSvg) {
+    const fixSvgBox = () => {
+      if (staffSvg.classList.contains('grand')) staffSvg.setAttribute('viewBox', '0 -6 320 192');
+      else staffSvg.setAttribute('viewBox', '0 -4 320 144');
+    };
+    fixSvgBox();
+    new MutationObserver(fixSvgBox).observe(staffSvg, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  // 3. Transformăm butonul "Acorduri" în comutator ON / OFF și ascundem butonul "Curat"
+  let chordsOff = false;
+  const mChBtn = document.getElementById('mCh');
+  const cleanBtn = Array.from(document.querySelectorAll('.tb')).find(b => b.textContent.startsWith('Curat:'));
+  if (cleanBtn) cleanBtn.style.display = 'none';
+
+  function updateFreePlayPanel() {
+    const cn = document.getElementById('cname');
+    const ci = document.getElementById('cinfo');
+    const disp = document.getElementById('disp');
+    const msg = document.getElementById('msg');
+    if (!chordsOff) return;
+
+    const sorted = Array.from(heldM || []).sort((a, b) => a - b);
+    if (msg) msg.style.display = 'none';
+    if (disp) {
+      disp.innerHTML = '';
+      sorted.forEach(m => {
+        const s = document.createElement('div');
+        s.className = 'pill hit';
+        s.textContent = mName(m);
+        disp.appendChild(s);
+      });
+    }
+
+    if (sorted.length === 0) {
+      if (cn) cn.textContent = 'Mod Liber (Acorduri OFF)';
+      if (ci) ci.textContent = 'Apasă clapele pentru a vedea notele și acordul';
+      return;
+    }
+
+    const pcs = Array.from(new Set(sorted.map(m => m % 12)));
+    let found = '';
+    if (pcs.length >= 2) {
+      const allTpls = T2.concat(T3, T4);
+      for (let rIdx = 0; rIdx < pcs.length; rIdx++) {
+        const rootPc = pcs[rIdx];
+        const ivs = pcs.map(p => (p - rootPc + 12) % 12).sort((a, b) => a - b);
+        for (const tpl of allTpls) {
+          const tplSet = Array.from(new Set(tpl.i.map(x => x % 12))).sort((a, b) => a - b);
+          if (tplSet.length === ivs.length && tplSet.every((v, i) => v === ivs[i])) {
+            const invTxt = (sorted[0] % 12) !== rootPc ? ' (rast.)' : '';
+            found = PC_SH[rootPc] + ' ' + tpl.t + invTxt;
+            break;
+          }
+        }
+        if (found) break;
+      }
+    }
+    if (cn) cn.textContent = found ? ('Acord: ' + found) : ('Nota: ' + sorted.map(m => mName(m)).join(', '));
+    if (ci) ci.textContent = sorted.length >= 2 && !found ? 'Interval / Note libere' : '';
+  }
+
+  function setChordsOffState(off) {
+    chordsOff = off;
+    const msg = document.getElementById('msg');
+    if (mChBtn) {
+      mChBtn.classList.toggle('on', !off);
+      mChBtn.textContent = off ? 'Acorduri: OFF' : 'Acorduri';
+    }
+    if (off) {
+      if (cleanBtn && cleanBtn.textContent.includes('Nu')) cleanBtn.click();
+      if (msg) msg.style.display = 'none';
+      updateFreePlayPanel();
+    } else {
+      if (cleanBtn && cleanBtn.textContent.includes('Da')) cleanBtn.click();
+      if (msg) msg.style.display = 'block';
+      buildDeck();
+    }
+  }
+
+  if (mChBtn) {
+    mChBtn.addEventListener('click', (e) => {
+      if (mode === 'CH') {
+        e.stopImmediatePropagation();
+        setChordsOffState(!chordsOff);
+      } else {
+        chordsOff = false;
+        mChBtn.textContent = 'Acorduri';
+        const msg = document.getElementById('msg');
+        if (msg) msg.style.display = 'block';
+        if (cleanBtn && cleanBtn.textContent.includes('Da')) cleanBtn.click();
+      }
+    }, true);
+  }
+
+  ['mPr', 'mSc', 'mFl'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', () => {
+      if (chordsOff) {
+        chordsOff = false;
+        if (mChBtn) mChBtn.textContent = 'Acorduri';
+        const msg = document.getElementById('msg');
+        if (msg) msg.style.display = 'block';
+        if (cleanBtn && cleanBtn.textContent.includes('Da')) cleanBtn.click();
+      }
+    }, true);
+  });
+
+  const pianoEl = document.getElementById('piano');
+  if (pianoEl) {
+    ['pointerdown', 'pointerup', 'pointerleave', 'pointercancel'].forEach(ev => {
+      pianoEl.addEventListener(ev, () => { if (chordsOff) setTimeout(updateFreePlayPanel, 20); }, true);
+    });
+  }
+  const _origHit4 = hit;
+  hit = function(pc, midi, fr, el, fromMidi) {
+    _origHit4(pc, midi, fr, el, fromMidi);
+    if (chordsOff) setTimeout(updateFreePlayPanel, 20);
+  };
+})();
+ </script>
   
 </body>
 </html>
