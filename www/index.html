@@ -1550,6 +1550,49 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   drS();
 })();
  </script>
+ <script>
+(function(){
+  const staffEl = document.getElementById('staff');
+  if (!staffEl) return;
+
+  const noteColors = Array.of('#0f172a', '#ef4444', '#2563eb', '#16a34a', '#9333ea', '#ea580c');
+
+  function syncAccidentalColors() {
+    const idxR = parseInt(localStorage.getItem('piano_col_R') || '1', 10) % noteColors.length;
+    const idxL = parseInt(localStorage.getItem('piano_col_L') || '2', 10) % noteColors.length;
+    const colR = noteColors[idxR];
+    const colL = noteColors[idxL];
+    const isGrand = staffEl.classList.contains('grand');
+
+    // Colorează bemolurile, diezi și becarii (path + linii scurte verticale/oblice ale alterațiilor)
+    staffEl.querySelectorAll('path').forEach(p => {
+      const box = p.getBBox ? p.getBBox() : { y: 50 };
+      const c = isGrand ? (box.y > 110 ? colL : colR) : (hand === 'L' ? colL : colR);
+      p.setAttribute('fill', c);
+      p.setAttribute('stroke', c);
+    });
+
+    staffEl.querySelectorAll('line').forEach(ln => {
+      const sw = parseFloat(ln.getAttribute('stroke-width') || '1');
+      const x1 = parseFloat(ln.getAttribute('x1')), x2 = parseFloat(ln.getAttribute('x2'));
+      const y1 = parseFloat(ln.getAttribute('y1')), y2 = parseFloat(ln.getAttribute('y2'));
+      // Liniile alterațiilor (# / b / natural) au lungime scurtă (< 16px) și nu sunt linii orizontale de portativ
+      if (Math.abs(x2 - x1) < 16 && Math.abs(y2 - y1) > 1) {
+        const c = isGrand ? (y1 > 110 ? colL : colR) : (hand === 'L' ? colL : colR);
+        ln.setAttribute('stroke', c);
+      }
+    });
+  }
+
+  new MutationObserver(syncAccidentalColors).observe(staffEl, { childList: true, subtree: true });
+  document.querySelectorAll('.kbar button').forEach(b => {
+    if (b.textContent.includes('Dr') || b.textContent.includes('St')) {
+      b.addEventListener('click', () => setTimeout(syncAccidentalColors, 20));
+    }
+  });
+  syncAccidentalColors();
+})();
+ </script>
   
 </body>
 </html>
