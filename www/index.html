@@ -1427,7 +1427,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
       } else if (t.textContent.includes('\uD834\uDD1E')) {
         t.setAttribute('font-weight', '900');
         t.setAttribute('stroke', '#0f172a');
-        t.setAttribute('stroke-width', '1.4');
+        t.setAttribute('stroke-width', '0.4');
       }
     });
   };
@@ -1543,7 +1543,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     const isGrand = (hand === 'B' || (synActive && synStaffMode > 0));
     staffSvg.querySelectorAll('text').forEach(t => {
       if (t.textContent.includes('\uD834\uDD22')) {
-        t.setAttribute('y', isGrand ? '163' : '77');
+        t.setAttribute('y', isGrand ? '167' : '81');
       }
     });
   };
