@@ -1353,6 +1353,49 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   applyHandColors();
 })();
   </script>
+<script>
+(function(){
+  // 1. Spațiu sigur sus sub ceas + viewBox complet pentru note înalte
+  document.body.style.paddingTop = '52px';
+  const staffSvg = document.getElementById('staff');
+  if (staffSvg) {
+    const fixBox2 = () => {
+      if (staffSvg.classList.contains('grand')) staffSvg.setAttribute('viewBox', '0 -16 320 202');
+      else staffSvg.setAttribute('viewBox', '0 -16 320 156');
+    };
+    fixBox2();
+    new MutationObserver(fixBox2).observe(staffSvg, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  // 2. Corectare poziție note în Cheia Fa (C4 = prima linie ajutătoare de sus, st = 10)
+  const _origStepFor = stepFor;
+  stepFor = function(midi, st, clef) {
+    const res = _origStepFor(midi, st, clef);
+    return clef === 'B' ? (res - 2) : res;
+  };
+
+  // 3. Ancorare corectă a Cheii Fa pe linia a 4-a (Fa3) pe portativ simplu și dublu
+  const _origDrSBass = drS;
+  drS = function() {
+    _origDrSBass();
+    if (!staffSvg) return;
+    const isGrand = (hand === 'B' || (synActive && synStaffMode > 0));
+    staffSvg.querySelectorAll('text').forEach(t => {
+      if (t.textContent.includes('\uD834\uDD22')) {
+        t.setAttribute('y', isGrand ? '159' : '73');
+      }
+    });
+  };
+  drS();
+})();
+</script>
+<script>
+(function(){
+  const s = document.createElement('style');
+  s.textContent = 'body { padding-top: 48px !important; }';
+  document.head.appendChild(s);
+})();
+</script>
   
 </body>
 </html>
