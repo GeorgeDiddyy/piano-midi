@@ -624,6 +624,215 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   
 })();
 </script>
+<script>
+(function(){
+  document.body.style.paddingTop = '28px';
+  const SVG_NS = "http://www." + "w3.org" + "/2000/svg";
 
+  // Elimină butoanele vechi duplicate dacă există
+  document.querySelectorAll('.kbar button').forEach(b => { if (b.textContent.startsWith('Pe portativ:')) b.remove(); });
+  const oldTopBtns = Array.from(document.querySelectorAll('button[onclick="giveHint()"]')[0]?.parentElement?.children || []);
+  oldTopBtns.forEach(b => { if (b.textContent.startsWith('Gresite:') || b.textContent.startsWith('Nume:')) b.remove(); });
+
+  let errSet = new Set(JSON.parse(localStorage.getItem('acord_err_v62') || '[]'));
+  let errOnly = 0, showStaffNames = 0, arpToggle = 0, cleanStaffMode = 0, pressedStaffMode = 0;
+  const saveErrs = () => { try { localStorage.setItem('acord_err_v62', JSON.stringify(Array.from(errSet))); } catch(e){} };
+
+  const mFlBtn = document.getElementById('mFl');
+  if(mFlBtn && mFlBtn.parentElement){
+    const bClean = document.createElement('button');
+    bClean.className = 'tb';
+    bClean.textContent = 'Curat: Nu';
+    bClean.onclick = () => {
+      cleanStaffMode = !cleanStaffMode;
+      bClean.classList.toggle('on', !!cleanStaffMode);
+      bClean.textContent = 'Curat: ' + (cleanStaffMode ? 'Da' : 'Nu');
+      if(cleanStaffMode && pressedStaffMode === 0){
+        const bPr = document.getElementById('btnPressedStaff');
+        if(bPr) bPr.click();
+      }
+      drS();
+    };
+    mFlBtn.parentElement.appendChild(bClean);
+  }
+
+  const hintBtn = document.querySelector('button[onclick="giveHint()"]');
+  if(hintBtn && hintBtn.parentElement){
+    const bErr = document.createElement('button');
+    bErr.className = 'tbtn-sm';
+    bErr.textContent = 'Gresite: ' + errSet.size;
+    bErr.onclick = () => { errOnly = !errOnly; bErr.classList.toggle('on', !!errOnly); buildDeck(); };
+
+    const bNm = document.createElement('button');
+    bNm.className = 'tbtn-sm';
+    bNm.textContent = 'Nume: Nu';
+    bNm.onclick = () => { showStaffNames = !showStaffNames; bNm.classList.toggle('on', !!showStaffNames); bNm.textContent = 'Nume: ' + (showStaffNames ? 'Da' : 'Nu'); drS(); };
+
+    hintBtn.parentElement.insertBefore(bErr, hintBtn);
+    hintBtn.parentElement.insertBefore(bNm, hintBtn);
+    window._updErr = () => { bErr.textContent = 'Gresite: ' + errSet.size; saveErrs(); };
+  }
+
+  function addSvgEl(parent, tag, attrs, txt) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    if (txt !== undefined) el.textContent = txt;
+    parent.appendChild(el);
+    return el;
+  }
+
+  const _origDrS = drS;
+  drS = function(){
+    if(cleanStaffMode && !synActive){
+      const savedCur = cur; cur = []; _origDrS(); cur = savedCur; return;
+    }
+    _origDrS();
+    if(!showStaffNames || (synActive && synStaffMode === 2)) return;
+    const svg = document.getElementById('staff');
+    const isGrand = (hand === 'B' || (synActive && synStaffMode > 0));
+    const baseX = (mode === 'FL' && !synActive ? Math.round(flowX) : 170);
+    cur.forEach((x, i) => {
+      if(!isGrand){
+        const prevSt = i > 0 ? cur[i-1].st : -99;
+        const cx = baseX + (prevSt === x.st - 1 ? 15 : 0);
+        addSvgEl(svg, 'text', { x: cx + 12, y: (102 - x.st * 6) + 3, 'font-size': '9', 'font-weight': 'bold', fill: '#ffeb3b' }, x.n);
+      } else {
+        const isTop = x.clef === 'T';
+        const baseY = isTop ? 76 : 168;
+        const prevSt = (i > 0 && cur[i-1].clef === x.clef) ? cur[i-1].st : -99;
+        const cx = baseX + (prevSt === x.st - 1 ? 13 : 0);
+        addSvgEl(svg, 'text', { x: cx + 11, y: (baseY - x.st * 5) + 3, 'font-size': '8', 'font-weight': 'bold', fill: '#ffeb3b' }, x.n);
+      }
+    });
+  };
+
+  const _origBuildDeck = buildDeck;
+  buildDeck = function(){
+    const savedDone = new Set(doneSet);
+    if(errOnly && mode === 'CH') doneSet.clear();
+    _origBuildDeck();
+    if(errOnly && mode === 'CH'){
+      doneSet = savedDone; updStat();
+      deck = deck.filter(x => errSet.has(x.id));
+      total = deck.length; updStat(); nextCard();
+    }
+  };
+    const _origHit = hit;
+  hit = function(pc, midi, fr, el, fromMidi){
+    if(cleanStaffMode && !synActive){
+      tone(fr, 0, 0.85);
+      if(el){ el.classList.add('ok'); setTimeout(() => el.classList.remove('ok'), 220); }
+      if(pressedStaffMode === 1) drS();
+      else if(pressedStaffMode === 2) spawnPressedNotes();
+      else if(pressedStaffMode === 3) addSequenceNote(midi);
+      return;
+    }
+    const prevErr = hadErr, prevSize = doneSet.size;
+    _origHit(pc, midi, fr, el, fromMidi);
+    if(!prevErr && hadErr && curObj && curObj.id){ errSet.add(curObj.id); if(window._updErr) window._updErr(); }
+    if(doneSet.size > prevSize && curObj && curObj.id){ errSet.delete(curObj.id); if(window._updErr) window._updErr(); }
+    if(pressedStaffMode === 1) drS();
+    else if(pressedStaffMode === 2) spawnPressedNotes();
+    else if(pressedStaffMode === 3) addSequenceNote(midi);
+  };
+
+  let pressedStream = [], pressedSeq = [], pressedRaf = null, pressedLastTs = 0, lastHeldSnap = new Set();
+  const kbarEl = document.querySelector('.kbar');
+  let bClearSeq = null;
+  if (kbarEl) {
+    const bPr = document.createElement('button');
+    bPr.id = 'btnPressedStaff';
+    const labels = ['Portativ: Nu', 'Portativ: Fix', 'Portativ: Flux', 'Portativ: Sir'];
+    bPr.textContent = labels[0];
+
+    bClearSeq = document.createElement('button');
+    bClearSeq.textContent = 'Goleste';
+    bClearSeq.style.cssText = 'display:none;background:#b71c1c;color:#fff;border-color:#e53935;';
+    bClearSeq.onclick = () => { pressedSeq = []; pressedStream = []; drS(); };
+
+    bPr.onclick = () => {
+      pressedStaffMode = (pressedStaffMode + 1) % 4;
+      bPr.classList.toggle('on', pressedStaffMode > 0);
+      bPr.textContent = labels[pressedStaffMode];
+      bClearSeq.style.display = pressedStaffMode === 3 ? 'inline-block' : 'none';
+      if (pressedStaffMode !== 2) { pressedStream = []; cancelAnimationFrame(pressedRaf); pressedRaf = null; }
+      else { pressedLastTs = performance.now(); if (!pressedRaf) pressedRaf = requestAnimationFrame(pressedFlowLoop); }
+      drS();
+    };
+    kbarEl.insertBefore(bPr, kbarEl.lastElementChild);
+    kbarEl.insertBefore(bClearSeq, kbarEl.lastElementChild);
+  }
+
+  function addSequenceNote(midi) {
+    if (pressedStaffMode !== 3) return;
+    if (pressedSeq.length >= 10) pressedSeq.shift();
+    pressedSeq.push(midi);
+    drS();
+  }
+
+  function spawnPressedNotes() {
+    if (pressedStaffMode !== 2) return;
+    heldM.forEach(m => { if (!lastHeldSnap.has(m)) pressedStream.push({ m: m, x: 285 }); });
+    lastHeldSnap = new Set(heldM);
+    if (pressedStream.length > 0 && !pressedRaf) { pressedLastTs = performance.now(); pressedRaf = requestAnimationFrame(pressedFlowLoop); }
+  }
+
+  function pressedFlowLoop(ts) {
+    if (pressedStaffMode !== 2) { pressedRaf = null; return; }
+    const dt = (ts - pressedLastTs) / 1000; pressedLastTs = ts;
+    pressedStream.forEach(item => { item.x -= 85 * dt; });
+    pressedStream = pressedStream.filter(item => item.x > 66);
+    drS();
+    if (pressedStream.length > 0) pressedRaf = requestAnimationFrame(pressedFlowLoop);
+    else pressedRaf = null;
+  }
+
+  function drawPressedNoteDom(svg, m, cx, isGrand, labelAbove) {
+    const pc = m % 12, isBlk = BLACK.has(pc);
+    const nm = labelAbove ? PC_SH[pc] : (PC_SH[pc] + (Math.floor(m / 12) - 1));
+    const col = labelAbove ? '#ff3d00' : (m >= synSplit ? '#ff9800' : '#4fc3f7');
+    const clef = isGrand ? (m >= synSplit ? 'T' : 'B') : cl;
+    const baseY = isGrand ? (m >= synSplit ? 76 : 168) : 102;
+    const stepH = isGrand ? 5 : 6;
+    const st = stepFor(m, ST_SH[pc], clef);
+    const y = baseY - st * stepH;
+    const wLine = isGrand ? 10 : 11;
+
+    for (let l = 0; l >= st; l -= 2) addSvgEl(svg, 'line', { x1: cx - wLine, y1: baseY - l * stepH, x2: cx + wLine, y2: baseY - l * stepH, stroke: '#bbb', 'stroke-width': '1.3' });
+    for (let l = 12; l <= st; l += 2) addSvgEl(svg, 'line', { x1: cx - wLine, y1: baseY - l * stepH, x2: cx + wLine, y2: baseY - l * stepH, stroke: '#bbb', 'stroke-width': '1.3' });
+    if (isBlk) { const g = document.createElementNS(SVG_NS, 'g'); g.innerHTML = drawAcc(1, cx - (wLine + 3), y, col); svg.appendChild(g); }
+    addSvgEl(svg, 'ellipse', { cx: cx, cy: y, rx: isGrand ? '6' : '6.5', ry: isGrand ? '4.2' : '4.8', transform: 'rotate(-15 ' + cx + ' ' + y + ')', fill: col });
+    if (labelAbove) addSvgEl(svg, 'text', { x: cx, y: y - (isGrand ? 8 : 9), 'text-anchor': 'middle', 'font-size': isGrand ? '9' : '10', 'font-weight': 'bold', fill: '#ffeb3b' }, nm);
+    else addSvgEl(svg, 'text', { x: cx + (isGrand ? 9 : 10), y: y + 3, 'font-size': isGrand ? '8.5' : '9', 'font-weight': 'bold', fill: col }, nm);
+  }
+
+  const _origDrS2 = drS;
+  drS = function () {
+    _origDrS2();
+    if (pressedStaffMode === 0) return;
+    const svg = document.getElementById('staff');
+    const isGrand = (hand === 'B' || (synActive && synStaffMode > 0));
+    if (pressedStaffMode === 1 && heldM && heldM.size > 0) {
+      const startX = cleanStaffMode ? 170 : 235;
+      Array.from(heldM).sort((a, b) => a - b).forEach((m, idx) => drawPressedNoteDom(svg, m, startX + (idx % 2) * 14, isGrand, false));
+    } else if (pressedStaffMode === 2 && pressedStream.length > 0) {
+      pressedStream.forEach(item => drawPressedNoteDom(svg, item.m, Math.round(item.x), isGrand, false));
+    } else if (pressedStaffMode === 3 && pressedSeq.length > 0) {
+      pressedSeq.forEach((m, idx) => drawPressedNoteDom(svg, m, 76 + idx * 23, isGrand, true));
+    }
+  };
+
+  const pianoEl = document.getElementById('piano');
+  if (pianoEl) {
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(evName => {
+      pianoEl.addEventListener(evName, () => {
+        if (evName !== 'pointerdown') lastHeldSnap = new Set(heldM);
+        if (pressedStaffMode === 1) setTimeout(drS, 15);
+      }, true);
+    });
+  }
+})();
+</script>
+  
 </body>
 </html>
