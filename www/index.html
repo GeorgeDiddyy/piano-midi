@@ -894,6 +894,101 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   };
 })();
   </script>
+ <script>
+(function(){
+  const kbarEl = document.querySelector('.kbar');
+  const btnPr = document.getElementById('btnPressedStaff');
+  const staffEl = document.getElementById('staff');
+
+  // 1. Buton "▶ Reda" pentru Portativ: Sir
+  if (kbarEl && btnPr) {
+    const bPlaySeq = document.createElement('button');
+    bPlaySeq.textContent = '▶ Reda';
+    bPlaySeq.style.cssText = 'display:none;background:#1565c0;color:#fff;border-color:#42a5f5;';
+    bPlaySeq.onclick = () => {
+      if (!staffEl) return;
+      const ellipses = Array.from(staffEl.querySelectorAll('ellipse'));
+      if (!ellipses.length) return;
+
+      const pcMap = { 'Do':0, 'Do#':1, 'Reb':1, 'Re':2, 'Re#':3, 'Mib':3, 'Mi':4, 'Fa':5, 'Fa#':6, 'Solb':6, 'Sol':7, 'Sol#':8, 'Lab':8, 'La':9, 'La#':10, 'Sib':10, 'Si':11 };
+      const texts = Array.from(staffEl.querySelectorAll('text')).filter(t => t.getAttribute('text-anchor') === 'middle');
+      const isGrand = (hand === 'B' || (synActive && synStaffMode > 0));
+
+      ellipses.forEach((el, idx) => {
+        setTimeout(() => {
+          const cy = parseFloat(el.getAttribute('cy'));
+          const clef = (isGrand && cy > 110) ? 'B' : (isGrand ? 'T' : cl);
+          const baseY = isGrand ? (clef === 'T' ? 76 : 168) : 102;
+          const stepH = isGrand ? 5 : 6;
+          const st = Math.round((baseY - cy) / stepH);
+          const lbl = texts[idx] ? texts[idx].textContent.trim() : '';
+          const pc = pcMap[lbl] !== undefined ? pcMap[lbl] : 0;
+
+          let bestM = 60 + pc;
+          for (let m = 24; m <= 96; m++) {
+            if (m % 12 === pc && Math.abs(stepFor(m, ST_SH[pc], clef) - st) <= 1) { bestM = m; break; }
+          }
+          tone(440 * Math.pow(2, (bestM - 69) / 12), 0, 0.7);
+          const origFill = el.getAttribute('fill');
+          el.setAttribute('fill', '#00e676');
+          const keyEl = document.querySelector('div[data-m="' + bestM + '"]') || document.querySelector('div[data-pc="' + pc + '"]');
+          if (keyEl) { keyEl.classList.add('ok'); setTimeout(() => keyEl.classList.remove('ok'), 360); }
+          setTimeout(() => { if (el) el.setAttribute('fill', origFill); }, 360);
+        }, idx * 420);
+      });
+    };
+    kbarEl.insertBefore(bPlaySeq, btnPr.nextSibling);
+
+    const obs = new MutationObserver(() => {
+      bPlaySeq.style.display = btnPr.textContent.includes('Sir') ? 'inline-block' : 'none';
+    });
+    obs.observe(btnPr, { childList: true, characterData: true, subtree: true });
+  }
+
+  // 2. Recunoaștere automată a acordului când cânți liber pe "Curat: Da"
+  function detectPlayedChord() {
+    const cleanBtn = Array.from(document.querySelectorAll('.tb')).find(b => b.textContent.startsWith('Curat:'));
+    if (!cleanBtn || !cleanBtn.textContent.includes('Da') || synActive) return;
+    if (!heldM || heldM.size < 2) return;
+
+    const sorted = Array.from(heldM).sort((a, b) => a - b);
+    const pcs = Array.from(new Set(sorted.map(m => m % 12)));
+    if (pcs.length < 2) return;
+
+    const allTpls = T2.concat(T3, T4);
+    let found = null;
+    for (let rIdx = 0; rIdx < pcs.length; rIdx++) {
+      const rootPc = pcs[rIdx];
+      const ivs = pcs.map(p => (p - rootPc + 12) % 12).sort((a, b) => a - b);
+      for (const tpl of allTpls) {
+        const tplSet = Array.from(new Set(tpl.i.map(x => x % 12))).sort((a, b) => a - b);
+        if (tplSet.length === ivs.length && tplSet.every((v, i) => v === ivs[i])) {
+          const bassPc = sorted[0] % 12;
+          const invTxt = bassPc !== rootPc ? ' (rast.)' : '';
+          found = PC_SH[rootPc] + ' ' + tpl.t + invTxt;
+          break;
+        }
+      }
+      if (found) break;
+    }
+
+    const cn = document.getElementById('cname');
+    const ci = document.getElementById('cinfo');
+    if (cn && found) {
+      cn.textContent = 'Ai cantat: ' + found;
+      if (ci) ci.textContent = 'Note: ' + sorted.map(m => mName(m)).join(' - ');
+    }
+  }
+
+  const pianoEl = document.getElementById('piano');
+  if (pianoEl) pianoEl.addEventListener('pointerdown', () => setTimeout(detectPlayedChord, 25), true);
+  const _origHit3 = hit;
+  hit = function(pc, midi, fr, el, fromMidi) {
+    _origHit3(pc, midi, fr, el, fromMidi);
+    if (fromMidi) setTimeout(detectPlayedChord, 25);
+  };
+})();
+ </script>
   
 </body>
 </html>
