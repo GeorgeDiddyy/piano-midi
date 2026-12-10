@@ -762,6 +762,8 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     kbarEl.insertBefore(bPr, kbarEl.lastElementChild);
     kbarEl.insertBefore(bClearSeq, kbarEl.lastElementChild);
   }
+    window._removeSeqAt = (i) => { pressedSeq.splice(i, 1); drS(); };
+  
 
   function addSequenceNote(midi) {
     if (pressedStaffMode !== 3) return;
@@ -833,6 +835,65 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   }
 })();
 </script>
+  <script>
+(function(){
+  // 1. Ștergere orice notă prin atingere în modul Portativ: Sir
+  const staffEl = document.getElementById('staff');
+  if (staffEl) {
+    staffEl.addEventListener('pointerdown', (e) => {
+      const btnPr = document.getElementById('btnPressedStaff');
+      if (!btnPr || !btnPr.textContent.includes('Sir')) return;
+      const rect = staffEl.getBoundingClientRect();
+      const clickX = ((e.clientX - rect.left) / rect.width) * 320;
+      const idx = Math.round((clickX - 76) / 23);
+      if (idx >= 0 && idx < 10) {
+        const hitNode = Array.from(staffEl.querySelectorAll('ellipse')).find(el => Math.abs(parseFloat(el.getAttribute('cx')) - (76 + idx * 23)) < 11);
+        if (hitNode) {
+          // Șterge nota atinsă și redesenează șirul
+          const allEllipses = Array.from(staffEl.querySelectorAll('ellipse'));
+          const remIdx = allEllipses.indexOf(hitNode);
+          if (remIdx >= 0 && typeof window._removeSeqAt === 'function') window._removeSeqAt(remIdx);
+        }
+      }
+    });
+  }
+
+  // 2. Buton viteză pentru Portativ: Flux
+  let flowSpeedMult = 1;
+  const kbarEl = document.querySelector('.kbar');
+  const btnPr = document.getElementById('btnPressedStaff');
+  if (kbarEl && btnPr) {
+    const bSpd = document.createElement('button');
+    bSpd.textContent = 'Vit: 1x';
+    bSpd.style.cssText = 'display:none;background:#00695c;color:#fff;border-color:#26a69a;';
+    const spds = [1, 1.5, 2, 0.5, 0.75];
+    bSpd.onclick = () => {
+      flowSpeedMult = spds[(spds.indexOf(flowSpeedMult) + 1) % spds.length];
+      bSpd.textContent = 'Vit: ' + flowSpeedMult + 'x';
+    };
+    kbarEl.insertBefore(bSpd, btnPr.nextSibling);
+
+    const obs = new MutationObserver(() => {
+      bSpd.style.display = btnPr.textContent.includes('Flux') ? 'inline-block' : 'none';
+    });
+    obs.observe(btnPr, { childList: true, characterData: true, subtree: true });
+  }
+
+  // Conectare internă cu șirul și viteza de flux
+  const _origRaf = window.requestAnimationFrame;
+  let lastTsFix = performance.now();
+  window.requestAnimationFrame = function(cb) {
+    if (cb && cb.name === 'pressedFlowLoop') {
+      return _origRaf(function(ts) {
+        const adjTs = lastTsFix + (ts - lastTsFix) * flowSpeedMult;
+        lastTsFix = ts;
+        cb(adjTs);
+      });
+    }
+    return _origRaf(cb);
+  };
+})();
+  </script>
   
 </body>
 </html>
