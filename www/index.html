@@ -1264,6 +1264,95 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   }
 })();
  </script>
+<script>
+(function(){
+  const style = document.createElement('style');
+  style.textContent = `
+    body { background: #f1f5f9 !important; color: #0f172a !important; }
+    .box { background: #ffffff !important; border-color: #cbd5e1 !important; box-shadow: 0 2px 8px rgba(15,23,42,0.06) !important; }
+    .stat, .metro-bar, .lvl, .tbtn-sm, .kbar button, .file-lbl, .tb, .nt, .hbtn, .pstep { background: #f8fafc !important; color: #1e293b !important; border-color: #cbd5e1 !important; }
+    .lvl.on, .tb.on, .tbtn-sm.on, .nt.sel { background: #2563eb !important; color: #ffffff !important; border-color: #1d4ed8 !important; }
+    .kbar button.on, .hbtn.on { background: #0d9488 !important; color: #ffffff !important; border-color: #0f766e !important; }
+    .midi-st { background: #eff6ff !important; color: #1d4ed8 !important; border-color: #bfdbfe !important; }
+    .midi-st.ok { background: #dcfce7 !important; color: #15803d !important; border-color: #86efac !important; }
+    .pill { background: #f1f5f9 !important; color: #15803d !important; border-color: #22c55e !important; }
+    .pill.hit { background: #22c55e !important; color: #ffffff !important; }
+    #cname { color: #1d4ed8 !important; }
+    #cinfo { color: #d97706 !important; }
+    #msg { color: #15803d !important; }
+    .pbar, .rng-track { background: #e2e8f0 !important; }
+    .adj { background: #e2e8f0 !important; color: #0f172a !important; }
+    .qa button { background: #fee2e2 !important; color: #b91c1c !important; border-color: #fca5a5 !important; }
+    .qa button.qa-on { background: #22c55e !important; color: #ffffff !important; }
+    .g2 button:not(.main) { background: #e2e8f0 !important; color: #0f172a !important; }
+    #staff { height: 175px !important; background: #ffffff !important; border-radius: 10px !important; border: 1px solid #e2e8f0 !important; }
+    #staff.grand { height: 240px !important; }
+    #staff line[stroke="#666"], #staff line[stroke="#888"], #staff line[stroke="#aaa"], #staff line[stroke="#bbb"] { stroke: #334155 !important; }
+    #staff text[fill="#bbb"] { fill: #0f172a !important; }
+    #staff text[fill="#ffeb3b"] { fill: #1d4ed8 !important; }
+    #staff ellipse[fill="#fff"] { fill: #0f172a !important; }
+  `;
+  document.head.appendChild(style);
+})();
+</script>
+  <script>
+(function(){
+  const kbarEl = document.querySelector('.kbar');
+  const staffEl = document.getElementById('staff');
+  if (!kbarEl || !staffEl) return;
+
+  const noteColors = Array.of('#0f172a', '#ef4444', '#2563eb', '#16a34a', '#9333ea', '#ea580c');
+  let idxR = parseInt(localStorage.getItem('piano_col_R') || '1', 10) % noteColors.length;
+  let idxL = parseInt(localStorage.getItem('piano_col_L') || '2', 10) % noteColors.length;
+
+  const btnR = document.createElement('button');
+  btnR.textContent = '🎨 Dr';
+  btnR.title = 'Culoare note Mâna Dreaptă (Sol)';
+  btnR.style.cssText = 'padding:5px 8px;border-width:2px;font-weight:700;';
+
+  const btnL = document.createElement('button');
+  btnL.textContent = '🎨 St';
+  btnL.title = 'Culoare note Mâna Stângă (Fa)';
+  btnL.style.cssText = 'padding:5px 8px;border-width:2px;font-weight:700;';
+
+  function applyHandColors() {
+    const colR = noteColors[idxR];
+    const colL = noteColors[idxL];
+    btnR.style.borderColor = colR;
+    btnR.style.color = colR;
+    btnL.style.borderColor = colL;
+    btnL.style.color = colL;
+
+    const isGrand = staffEl.classList.contains('grand');
+    staffEl.querySelectorAll('ellipse').forEach(el => {
+      if (el.getAttribute('fill') === '#00e676') return;
+      const cy = parseFloat(el.getAttribute('cy'));
+      if (isGrand) {
+        el.setAttribute('fill', cy > 110 ? colL : colR);
+      } else {
+        el.setAttribute('fill', hand === 'L' ? colL : colR);
+      }
+    });
+  }
+
+  btnR.onclick = () => {
+    idxR = (idxR + 1) % noteColors.length;
+    try { localStorage.setItem('piano_col_R', String(idxR)); } catch(e) {}
+    applyHandColors();
+  };
+
+  btnL.onclick = () => {
+    idxL = (idxL + 1) % noteColors.length;
+    try { localStorage.setItem('piano_col_L', String(idxL)); } catch(e) {}
+    applyHandColors();
+  };
+
+  kbarEl.insertBefore(btnR, kbarEl.lastElementChild);
+  kbarEl.insertBefore(btnL, kbarEl.lastElementChild);
+  new MutationObserver(applyHandColors).observe(staffEl, { childList: true });
+  applyHandColors();
+})();
+  </script>
   
 </body>
 </html>
