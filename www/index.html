@@ -1,6 +1,21 @@
 <!DOCTYPE html>
 <html lang="ro">
 <head>
+  <script>
+(function(){
+  const _origObserve = MutationObserver.prototype.observe;
+  MutationObserver.prototype.observe = function(target, opts) {
+    if (target === document.body || target === document.documentElement) {
+      return;
+    }
+    if (opts && opts.subtree && target && target.id === 'staff') {
+      opts = Object.assign({}, opts, { subtree: false });
+    }
+    return _origObserve.call(this, target, opts);
+  };
+})();
+  </script>
+  
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Acorduri & Synthesia V62</title>
