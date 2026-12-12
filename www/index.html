@@ -2316,6 +2316,134 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
 })();
 </script>
   
+<script>
+(function(){
+  const classicSheetStyle = document.createElement('style');
+  classicSheetStyle.textContent = `
+    #topBox #staff {
+      width: 100% !important;
+      max-width: 100% !important;
+      border-radius: 10px !important;
+    }
+    body.in-syn #topBox { padding: 4px 0 !important; }
+    body.in-syn #topBox #cname,
+    body.in-syn #topBox #cinfo { padding: 0 8px !important; }
+    body.in-syn #topBox #staff.syn-staff-on {
+      height: 165px !important;
+      background: #f8fafc !important;
+      border: none !important;
+      border-top: 1px solid #cbd5e1 !important;
+      border-bottom: 1px solid #cbd5e1 !important;
+      border-radius: 0 !important;
+      margin: 4px 0 !important;
+      display: block !important;
+    }
+    body.in-syn #topBox #staff.syn-staff-on line {
+      stroke: #1e293b !important;
+      stroke-width: 1.6 !important;
+    }
+    body.in-syn #topBox #staff.syn-staff-on text {
+      fill: #0f172a !important;
+      stroke: #0f172a !important;
+    }
+    body.in-syn:has(#staff.syn-staff-on) #synLayer {
+      height: 225px !important;
+    }
+  `;
+  document.head.appendChild(classicSheetStyle);
+
+  let lastStaffErrTs = 0;
+  const _prevCheckSynPress = checkSynPress;
+  checkSynPress = function(pc, midi, el) {
+    const prevErr = synErr;
+    _prevCheckSynPress(pc, midi, el);
+    if (synErr > prevErr) lastStaffErrTs = performance.now();
+  };
+
+  const _prevDrSSyn = drS;
+  drS = function() {
+    _prevDrSSyn();
+    const staffSvg = document.getElementById('staff');
+    if (!staffSvg) return;
+    const isGrand = (hand === 'B' || (synActive && synStaffMode > 0));
+    const isDarkMain = !synActive && document.body.classList.contains('dark');
+    const SVG_NS = 'http://w3.org';
+
+    staffSvg.setAttribute('viewBox', isGrand ? '0 0 420 215' : '0 0 420 125');
+    staffSvg.setAttribute('preserveAspectRatio', 'none');
+    staffSvg.querySelectorAll('line').forEach(ln => {
+      const x1 = parseFloat(ln.getAttribute('x1'));
+      const x2 = parseFloat(ln.getAttribute('x2'));
+      if (!isNaN(x1) && !isNaN(x2) && (x2 - x1) > 150) {
+        ln.setAttribute('x1', '0');
+        ln.setAttribute('x2', '420');
+      }
+    });
+
+    staffSvg.querySelectorAll('text').forEach(t => {
+      if (t.textContent.includes('\uD834\uDD22')) {
+        t.setAttribute('y', (synActive && synStaffMode > 0) ? '153' : (hand === 'B' ? '165' : '85'));
+      }
+    });
+
+    staffSvg.querySelectorAll('.classic-stem, .classic-cursor').forEach(n => n.remove());
+
+    const ellipses = Array.from(staffSvg.querySelectorAll('ellipse'));
+    if (!ellipses.length) return;
+
+    let minCx = Infinity;
+    ellipses.forEach(el => {
+      const cx = parseFloat(el.getAttribute('cx'));
+      if (!isNaN(cx) && cx < minCx) minCx = cx;
+    });
+
+    if (!isNaN(minCx) && minCx < 400) {
+      const cursorRect = document.createElementNS(SVG_NS, 'rect');
+      cursorRect.setAttribute('class', 'classic-cursor');
+      cursorRect.setAttribute('x', String(minCx - 16));
+      cursorRect.setAttribute('y', isGrand ? '12' : '10');
+      cursorRect.setAttribute('width', '32');
+      cursorRect.setAttribute('height', isGrand ? '190' : '105');
+      cursorRect.setAttribute('rx', '8');
+      cursorRect.setAttribute('fill', isDarkMain ? 'rgba(255,255,255,0.09)' : 'rgba(15, 23, 42, 0.08)');
+      staffSvg.insertBefore(cursorRect, ellipses[0]);
+    }
+
+    const isErrFlash = (performance.now() - lastStaffErrTs) < 350;
+
+    ellipses.forEach(el => {
+      const cx = parseFloat(el.getAttribute('cx'));
+      const cy = parseFloat(el.getAttribute('cy'));
+      const isCurrent = Math.abs(cx - minCx) < 14;
+      const isHit = el.classList.contains('ok-n');
+
+      let col = isDarkMain ? '#f1f5f9' : '#0f172a';
+      if (isHit) col = '#16a34a';
+      else if (isCurrent && isErrFlash) col = '#dc2626';
+
+      el.setAttribute('fill', col);
+      el.style.fill = col;
+      el.setAttribute('rx', '7.2');
+      el.setAttribute('ry', '5.2');
+
+      const midLineY = (isGrand && cy > 105) ? 140 : 54;
+      const stemDown = cy <= midLineY;
+      const stemX = stemDown ? (cx - 6.4) : (cx + 6.4);
+      const stemY2 = stemDown ? (cy + 34) : (cy - 34);
+
+      const stem = document.createElementNS(SVG_NS, 'line');
+      stem.setAttribute('class', 'classic-stem');
+      stem.setAttribute('x1', String(stemX));
+      stem.setAttribute('y1', String(cy));
+      stem.setAttribute('x2', String(stemX));
+      stem.setAttribute('y2', String(stemY2));
+      stem.setAttribute('stroke', col);
+      stem.setAttribute('stroke-width', '2');
+      staffSvg.appendChild(stem);
+    });
+  };
+})();
+                                          </script>
   
 </body>
 </html>
