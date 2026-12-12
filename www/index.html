@@ -1608,6 +1608,258 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   syncAccidentalColors();
 })();
  </script>
+ <script>
+(function(){
+  // 1. Ascunde linia/clapa portocalie când nu ești în Synthesia
+  const cleanStyle = document.createElement('style');
+  cleanStyle.textContent = 'body:not(.in-syn) .split-key { box-shadow: none !important; }';
+  document.head.appendChild(cleanStyle);
+
+  const STATE_KEY = 'piano_resume_exact_v2';
+  const MID_DATA_KEY = 'piano_saved_mid_b64';
+  const MID_NAME_KEY = 'piano_saved_mid_name';
+
+  // Interceptează încărcarea fișierului .MID pentru a-l salva în memoria telefonului
+  const _origLoadMid = loadMidiFile;
+  loadMidiFile = async function(e) {
+    const f = e && e.target && e.target.files ? e.target.files.item(0) : null;
+    if (f) {
+      try {
+        const ab = await f.arrayBuffer();
+        const u8 = new Uint8Array(ab);
+        let bin = '';
+        for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
+        localStorage.setItem(MID_DATA_KEY, btoa(bin));
+        localStorage.setItem(MID_NAME_KEY, f.name);
+      } catch (err) {}
+    }
+    await _origLoadMid(e);
+    if (synActive) {
+      document.body.classList.add('in-syn');
+      saveExactState();
+    }
+  };
+
+  const _origStopSyn = stopSyn;
+  stopSyn = function() {
+    document.body.classList.remove('in-syn');
+    try {
+      localStorage.removeItem(MID_DATA_KEY);
+      localStorage.removeItem(MID_NAME_KEY);
+    } catch (e) {}
+    _origStopSyn();
+    saveExactState();
+  };
+
+  function saveExactState() {
+    try {
+      const mChBtn = document.getElementById('mCh');
+      const eyeBtn = document.getElementById('eyeBtn');
+      const lblBtn = document.getElementById('lblBtn');
+      const digBtn = document.getElementById('digBtn');
+      const btnPr = document.getElementById('btnPressedStaff');
+      const btnNm = Array.from(document.querySelectorAll('.tbtn-sm')).find(b => b.textContent.startsWith('Nume:'));
+
+      const state = {
+        synActive: !!synActive,
+        synTime: typeof synTime === 'number' ? synTime : 0,
+        synSplit: synSplit,
+        synHand: synHand,
+        synSpeed: synSpeed,
+        synWait: !!synWait,
+        synStaffMode: synStaffMode,
+        loopMode: loopMode,
+        loopA: loopA,
+        loopB: loopB,
+        pianoW: pianoW,
+        mode: mode,
+        chordsOff: mChBtn ? mChBtn.textContent.includes('OFF') : false,
+        mn: parseInt(document.getElementById('rMin').value, 10),
+        mx: parseInt(document.getElementById('rMax').value, 10),
+        sel: Array.from(sel),
+        hid: eyeBtn ? eyeBtn.classList.contains('on') : false,
+        showKLbl: lblBtn ? lblBtn.classList.contains('on') : false,
+        showDig: digBtn ? digBtn.classList.contains('on') : true,
+        staffNames: btnNm ? btnNm.classList.contains('on') : false,
+        pressedModeText: btnPr ? btnPr.textContent : 'Portativ: Nu',
+        curCardId: (!synActive && curObj && curObj.id) ? curObj.id : ''
+      };
+      localStorage.setItem(STATE_KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function restoreSavedMidi(st) {
+    try {
+      const b64 = localStorage.getItem(MID_DATA_KEY);
+      const fname = localStorage.getItem(MID_NAME_KEY) || 'Melodie.mid';
+      if (!b64) return false;
+
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+
+      synNotes = parseMid(bytes.buffer);
+      if (!synNotes.length) return false;
+
+      if (typeof st.synSplit === 'number') synSplit = st.synSplit;
+      if (typeof st.pianoW === 'number') applyWidth(st.pianoW);
+      recalcSplit();
+
+      synDur = Math.max(1, Math.max(...synNotes.map(n => n.t + n.d)));
+      synTime = Math.max(-0.5, Math.min(synDur, st.synTime || 0));
+      synNotes.forEach(n => { n.played = (n.t < synTime - 0.02); });
+
+      synActive = true;
+      synPlaying = false; // Oprit pe pauză exact la secunda salvată, gata de Reda
+      synLastTs = performance.now();
+      document.body.classList.add('in-syn');
+
+      document.querySelectorAll('.wk,.bk').forEach(k => k.classList.remove('ok','err','hint','syn-l','syn-r'));
+      showFingersOnKeys(null);
+      document.getElementById('synLayer').style.display = 'block';
+      document.getElementById('synBar').style.display = 'flex';
+      document.getElementById('synTlWrap').style.display = 'flex';
+      document.getElementById('synTotTm').textContent = fmtTm(synDur);
+      document.getElementById('cname').textContent = 'Synthesia: ' + fname + ' (' + synNotes.length + ' note)';
+
+      const playBtn = document.getElementById('synPlayBtn');
+      if (playBtn) playBtn.textContent = 'Reda';
+
+      if (st.synWait !== undefined) {
+        synWait = !!st.synWait;
+        const wb = document.getElementById('synWaitBtn');
+        if (wb) { wb.classList.toggle('on', synWait); wb.textContent = 'Asteapta: ' + (synWait ? 'Da' : 'Nu'); }
+      }
+      if (st.synSpeed) {
+        synSpeed = st.synSpeed;
+        const sb = document.getElementById('synSpdBtn');
+        if (sb) sb.textContent = synSpeed + 'x';
+      }
+      if (st.synHand) {
+        synHand = st.synHand;
+        const hb = document.getElementById('synHandBtn');
+        const lbls = { B: 'Ambele', R: 'Dreapta', L: 'Stanga' };
+        if (hb) hb.textContent = lbls[synHand] || 'Ambele';
+      }
+      if (st.synStaffMode) {
+        while (synStaffMode !== st.synStaffMode) cycleSynStaff();
+      }
+      if (st.loopMode) {
+        loopMode = st.loopMode;
+        loopA = st.loopA || 0;
+        loopB = st.loopB || 0;
+        const lb = document.getElementById('synLoopBtn');
+        const ab = document.getElementById('synTlAb');
+        if (lb) {
+          lb.classList.add('on');
+          lb.textContent = loopMode === 2 ? 'Loop: A-B' : 'Loop: A';
+        }
+        if (ab) {
+          ab.style.display = 'block';
+          ab.style.left = ((loopA / synDur) * 100) + '%';
+          ab.style.width = loopMode === 2 ? Math.max(1, ((loopB - loopA) / synDur) * 100) + '%' : '2px';
+        }
+      }
+
+      updSynScore();
+      centerOnSplit();
+      if (!synReq) synLoop(performance.now());
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function restoreExactState() {
+    try {
+      const raw = localStorage.getItem(STATE_KEY);
+      if (!raw) return;
+      const st = JSON.parse(raw);
+
+      if (Array.isArray(st.sel) && st.sel.length > 0) {
+        sel = new Set(st.sel);
+        dr();
+      }
+      if (typeof st.mn === 'number' && typeof st.mx === 'number') {
+        document.getElementById('rMin').value = st.mn;
+        document.getElementById('rMax').value = st.mx;
+        updR(0);
+      }
+      if (st.hid) {
+        const eyeBtn = document.getElementById('eyeBtn');
+        if (eyeBtn && !eyeBtn.classList.contains('on')) eyeBtn.click();
+      }
+      if (st.showKLbl) {
+        const lblBtn = document.getElementById('lblBtn');
+        if (lblBtn && !lblBtn.classList.contains('on')) lblBtn.click();
+      }
+      if (st.showDig === false) {
+        const digBtn = document.getElementById('digBtn');
+        if (digBtn && digBtn.classList.contains('on')) digBtn.click();
+      }
+      if (st.staffNames) {
+        const btnNm = Array.from(document.querySelectorAll('.tbtn-sm')).find(b => b.textContent.startsWith('Nume:'));
+        if (btnNm && !btnNm.classList.contains('on')) btnNm.click();
+      }
+
+      // Dacă ultima dată erai în Synthesia, restaurează melodia exact la secunda respectivă
+      if (st.synActive && restoreSavedMidi(st)) {
+        return;
+      }
+
+      // Altfel restaurează modul de exersare și acordul exact
+      if (st.mode && ['CH', 'PR', 'SC', 'FL'].includes(st.mode)) {
+        setMode(st.mode);
+      } else {
+        buildDeck();
+      }
+
+      if (st.curCardId && Array.isArray(deck)) {
+        const foundIdx = deck.findIndex(x => x.id === st.curCardId);
+        if (foundIdx >= 0) {
+          const card = deck.splice(foundIdx, 1).at(0);
+          if (curObj) deck.unshift(curObj);
+          curObj = card;
+          cur = curObj.ns;
+          document.getElementById('cname').textContent = curObj.nm;
+          document.getElementById('cinfo').textContent = curObj.info;
+          rst();
+        }
+      }
+
+      if (st.chordsOff) {
+        const mChBtn = document.getElementById('mCh');
+        if (mChBtn && !mChBtn.textContent.includes('OFF')) mChBtn.click();
+      }
+      if (st.pressedModeText && st.pressedModeText !== 'Portativ: Nu') {
+        const btnPr = document.getElementById('btnPressedStaff');
+        if (btnPr) {
+          for (let i = 0; i < 4; i++) {
+            if (btnPr.textContent === st.pressedModeText) break;
+            btnPr.click();
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  // Salvare automată periodică (la 2 secunde în Synthesia) + la orice click / ieșire din aplicație
+  setInterval(() => { if (synActive) saveExactState(); }, 2000);
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.tagName === 'BUTTON') setTimeout(saveExactState, 50);
+  }, true);
+  ['rMin', 'rMax', 'synRange'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', saveExactState);
+  });
+  window.addEventListener('pagehide', saveExactState);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveExactState();
+  });
+
+  setTimeout(restoreExactState, 140);
+})();
+ </script>
   
 </body>
 </html>
