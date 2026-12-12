@@ -1612,9 +1612,10 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
 (function(){
   // 1. Ascunde linia/clapa portocalie când nu ești în Synthesia
   const cleanStyle = document.createElement('style');
-  cleanStyle.textContent = 'body:not(.in-syn) .split-key { box-shadow: none !important; }';
+  cleanStyle.textContent = 'body:not(.in-syn) .split-key { box-shadow: none !important; } body:not(.in-syn) div[data-m="60"] { box-shadow: inset 3px 0 0 #3b82f6 !important; }';
   document.head.appendChild(cleanStyle);
-
+  const _origSynLoop = synLoop; synLoop = function(ts) { const pw = document.getElementById('pw'); const savedL = pw ? pw.scrollLeft : 0; _origSynLoop(ts); if (pw && Math.abs(pw.scrollLeft - savedL) < 80) pw.scrollLeft = savedL; };
+  
   const STATE_KEY = 'piano_resume_exact_v2';
   const MID_DATA_KEY = 'piano_saved_mid_b64';
   const MID_NAME_KEY = 'piano_saved_mid_name';
