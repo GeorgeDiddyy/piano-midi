@@ -2466,23 +2466,24 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
       if (txt.includes('\uD834\uDD1E') || txt.includes('\uD834\uDD22')) t.style.display = 'none';
     });
 
-       if (!document.getElementById('blackClefsFix')) {
+      if (!document.getElementById('blackClefsFix')) {
       const st = document.createElement('style');
       st.id = 'blackClefsFix';
-      st.textContent = '#topBox #staff .exact-clef path, #topBox #staff .exact-clef circle { fill: #111111 !important; stroke: none !important; }';
+      st.textContent = '#topBox #staff .exact-clef path, #topBox #staff .exact-clef circle { fill: #111111 !important; stroke: none !important; } #topBox #staff text { fill: #111111 !important; font-weight: bold !important; }';
       document.head.appendChild(st);
     }
 
     let step = 12;
     if (staffLinesY.length >= 5) {
       step = staffLinesY[1] - staffLinesY[0];
+      const trebleY = staffLinesY[2] + step * 0.55;
       if (isGrand && staffLinesY.length >= 10) {
-        drawEngravedTreble(staffSvg, SVG_NS, 22, staffLinesY[2], step);
+        drawEngravedTreble(staffSvg, SVG_NS, 22, trebleY, step);
         drawEngravedBass(staffSvg, SVG_NS, 20, staffLinesY[6], staffLinesY[6] - staffLinesY[5]);
       } else if (hand === 'L') {
         drawEngravedBass(staffSvg, SVG_NS, 20, staffLinesY[1], step);
       } else {
-        drawEngravedTreble(staffSvg, SVG_NS, 22, staffLinesY[2], step);
+        drawEngravedTreble(staffSvg, SVG_NS, 22, trebleY, step);
       }
     }
 
@@ -2501,7 +2502,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     const visibleCols = cols.slice(0, 5);
     cols.slice(5).forEach(c => c.items.forEach(el => { el.style.display = 'none'; }));
 
-    const startX = 95, colGap = 54;
+    const startX = 102, colGap = 54;
     const isErrFlash = (performance.now() - lastStaffErrTs) < 350;
 
     if (visibleCols.length > 0) {
@@ -2542,29 +2543,40 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
       if (t.style.display === 'none') return;
       const origX = parseFloat(t.getAttribute('x'));
       if (isNaN(origX)) return;
-      const matchedCol = visibleCols.find(c => Math.abs(c.origX - origX) < 35);
+      const matchedCol = visibleCols.find(c => Math.abs(c.origX - origX) < 38);
       if (matchedCol) {
         const idx = visibleCols.indexOf(matchedCol);
-        t.setAttribute('x', String(startX + idx * colGap - 19));
+        t.setAttribute('x', String(startX + idx * colGap - 24));
+      } else {
+        t.style.display = 'none';
       }
     });
-    staffSvg.querySelectorAll('line:not(.classic-stem)').forEach(ln => {
+
+    staffSvg.querySelectorAll('line').forEach(ln => {
       const x1 = parseFloat(ln.getAttribute('x1'));
       const x2 = parseFloat(ln.getAttribute('x2'));
+      const y1 = parseFloat(ln.getAttribute('y1'));
+      const y2 = parseFloat(ln.getAttribute('y2'));
       if (!isNaN(x1) && !isNaN(x2) && (x2 - x1) <= 150) {
+        if (Math.abs(y1 - y2) > 1) { ln.style.display = 'none'; return; }
         const midOrig = (x1 + x2) / 2;
-        const matchedCol = visibleCols.find(c => Math.abs(c.origX - midOrig) < 16);
+        const matchedCol = visibleCols.find(c => Math.abs(c.origX - midOrig) < 18);
         if (matchedCol) {
           const idx = visibleCols.indexOf(matchedCol);
           const nx = startX + idx * colGap;
+          ln.style.display = '';
+          ln.removeAttribute('transform');
           ln.setAttribute('x1', String(nx - 14));
           ln.setAttribute('x2', String(nx + 14));
+        } else {
+          ln.style.display = 'none';
         }
       }
     });
   };
 })();
 </script>
+  
   
   
   
