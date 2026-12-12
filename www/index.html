@@ -2466,16 +2466,23 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
       if (txt.includes('\uD834\uDD1E') || txt.includes('\uD834\uDD22')) t.style.display = 'none';
     });
 
+       if (!document.getElementById('blackClefsFix')) {
+      const st = document.createElement('style');
+      st.id = 'blackClefsFix';
+      st.textContent = '#topBox #staff .exact-clef path, #topBox #staff .exact-clef circle { fill: #111111 !important; stroke: none !important; }';
+      document.head.appendChild(st);
+    }
+
     let step = 12;
     if (staffLinesY.length >= 5) {
       step = staffLinesY[1] - staffLinesY[0];
       if (isGrand && staffLinesY.length >= 10) {
-        drawEngravedTreble(staffSvg, SVG_NS, 22, staffLinesY[3], step);
+        drawEngravedTreble(staffSvg, SVG_NS, 22, staffLinesY[2], step);
         drawEngravedBass(staffSvg, SVG_NS, 20, staffLinesY[6], staffLinesY[6] - staffLinesY[5]);
       } else if (hand === 'L') {
         drawEngravedBass(staffSvg, SVG_NS, 20, staffLinesY[1], step);
       } else {
-        drawEngravedTreble(staffSvg, SVG_NS, 22, staffLinesY[3], step);
+        drawEngravedTreble(staffSvg, SVG_NS, 22, staffLinesY[2], step);
       }
     }
 
@@ -2502,16 +2509,16 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
       const botY = (staffLinesY[staffLinesY.length - 1] || (isGrand ? 190 : 80)) + step * 2.1;
       const cursorRect = document.createElementNS(SVG_NS, 'rect');
       cursorRect.setAttribute('class', 'classic-cursor');
-      cursorRect.setAttribute('x', String(startX - 17));
+      cursorRect.setAttribute('x', String(startX - 18));
       cursorRect.setAttribute('y', String(topY));
-      cursorRect.setAttribute('width', '34');
+      cursorRect.setAttribute('width', '36');
       cursorRect.setAttribute('height', String(botY - topY));
       cursorRect.setAttribute('rx', '7');
       cursorRect.setAttribute('fill', 'rgba(0, 0, 0, 0.08)');
       staffSvg.insertBefore(cursorRect, ellipses[0]);
     }
 
-    const rx = step * 0.64, ry = step * 0.46, stemLen = step * 3.45;
+    const rx = step * 0.72, ry = step * 0.50;
     visibleCols.forEach((colObj, idx) => {
       const targetX = startX + idx * colGap;
       colObj.items.forEach(el => {
@@ -2527,27 +2534,38 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
         el.style.fill = col;
         el.setAttribute('rx', String(rx));
         el.setAttribute('ry', String(ry));
-        el.setAttribute('transform', `rotate(-22 ${targetX} ${cy})`);
-
-        const midLineY = (isGrand && cy > 105) ? (staffLinesY[7] || 140) : (staffLinesY[2] || 54);
-        const stemDown = cy <= midLineY;
-        const stemX = stemDown ? (targetX - rx * 0.86) : (targetX + rx * 0.86);
-        const stemY2 = stemDown ? (cy + stemLen) : (cy - stemLen);
-
-        const stem = document.createElementNS(SVG_NS, 'line');
-        stem.setAttribute('class', 'classic-stem');
-        stem.setAttribute('x1', String(stemX));
-        stem.setAttribute('y1', String(cy));
-        stem.setAttribute('x2', String(stemX));
-        stem.setAttribute('y2', String(stemY2));
-        stem.setAttribute('stroke', col);
-        stem.setAttribute('stroke-width', '1.7');
-        staffSvg.appendChild(stem);
+        el.setAttribute('transform', `rotate(-20 ${targetX} ${cy})`);
       });
+    });
+
+    staffSvg.querySelectorAll('text').forEach(t => {
+      if (t.style.display === 'none') return;
+      const origX = parseFloat(t.getAttribute('x'));
+      if (isNaN(origX)) return;
+      const matchedCol = visibleCols.find(c => Math.abs(c.origX - origX) < 35);
+      if (matchedCol) {
+        const idx = visibleCols.indexOf(matchedCol);
+        t.setAttribute('x', String(startX + idx * colGap - 19));
+      }
+    });
+    staffSvg.querySelectorAll('line:not(.classic-stem)').forEach(ln => {
+      const x1 = parseFloat(ln.getAttribute('x1'));
+      const x2 = parseFloat(ln.getAttribute('x2'));
+      if (!isNaN(x1) && !isNaN(x2) && (x2 - x1) <= 150) {
+        const midOrig = (x1 + x2) / 2;
+        const matchedCol = visibleCols.find(c => Math.abs(c.origX - midOrig) < 16);
+        if (matchedCol) {
+          const idx = visibleCols.indexOf(matchedCol);
+          const nx = startX + idx * colGap;
+          ln.setAttribute('x1', String(nx - 14));
+          ln.setAttribute('x2', String(nx + 14));
+        }
+      }
     });
   };
 })();
 </script>
+  
   
   
 
