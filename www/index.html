@@ -1861,6 +1861,349 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   setTimeout(restoreExactState, 140);
 })();
  </script>
-  
+<script>
+(function(){
+  const synRealStyle = document.createElement('style');
+  synRealStyle.textContent = `
+    body.in-syn {
+      background: #070a0f !important;
+      padding: 38px 0 4px 0 !important;
+      justify-content: flex-start !important;
+    }
+    body.in-syn::before { background: #070a0f !important; }
+    body.in-syn > .box:not(#topBox):not(#pianoMainBox),
+    body.in-syn > .g2 { display: none !important; }
+    body.in-syn #topBox {
+      width: 100% !important;
+      max-width: 100% !important;
+      background: #0d131d !important;
+      border: none !important;
+      border-bottom: 1px solid #1e293b !important;
+      border-radius: 0 !important;
+      margin-bottom: 0 !important;
+      padding: 6px 10px !important;
+    }
+    body.in-syn #topBox #cname { color: #38bdf8 !important; font-size: 0.9rem !important; }
+    body.in-syn #topBox .lvls,
+    body.in-syn #topBox .top-bar,
+    body.in-syn #topBox .metro-bar,
+    body.in-syn #topBox .pbar,
+    body.in-syn #topBox #progBox,
+    body.in-syn #topBox #disp,
+    body.in-syn #topBox #msg { display: none !important; }
+    body.in-syn #topBox #staff:not(.syn-staff-on) { display: none !important; }
+    body.in-syn #pianoMainBox {
+      width: 100% !important;
+      max-width: 100% !important;
+      flex: 1 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      background: #070a0f !important;
+      border: none !important;
+      border-radius: 0 !important;
+      margin-bottom: 0 !important;
+      padding: 4px 0 0 0 !important;
+    }
+    body.in-syn .kbar {
+      padding: 0 8px !important;
+      margin-bottom: 4px !important;
+      justify-content: center !important;
+    }
+    body.in-syn .kbar > button:not(#lblBtn):not(#digBtn),
+    body.in-syn .kbar > label#pMp3Lbl { display: none !important; }
+    body.in-syn #synBar {
+      background: #0f172a !important;
+      border: 1px solid #1e293b !important;
+      border-radius: 8px !important;
+      margin: 0 6px 4px 6px !important;
+      gap: 5px !important;
+      padding: 6px !important;
+      justify-content: center !important;
+    }
+    body.in-syn #synBar .tbtn-sm {
+      background: #1e293b !important;
+      color: #e2e8f0 !important;
+      border-color: #334155 !important;
+      padding: 6px 8px !important;
+      font-size: 0.74rem !important;
+    }
+    body.in-syn #synBar .tbtn-sm.on {
+      background: #0284c7 !important;
+      border-color: #38bdf8 !important;
+      color: #fff !important;
+    }
+    body.in-syn .syn-tl-wrap {
+      margin: 0 6px 4px 6px !important;
+      background: #0f172a !important;
+      border-color: #1e293b !important;
+    }
+    body.in-syn #synLayer {
+      height: 380px !important;
+      background: linear-gradient(180deg, #06090f 0%, #0b111e 85%, #111c2e 100%) !important;
+      border: none !important;
+      border-top: 1px solid #1e293b !important;
+      border-bottom: 3px solid #38bdf8 !important;
+      box-shadow: 0 4px 18px rgba(56, 189, 248, 0.35) !important;
+      border-radius: 0 !important;
+    }
+    .key-guide {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-right: 1px solid rgba(255, 255, 255, 0.045);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .key-guide.oct-g { border-left: 1px solid rgba(148, 163, 184, 0.22); }
+    body.in-syn .sbar {
+      border-radius: 6px !important;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: flex-end !important;
+      align-items: center !important;
+      padding: 0 1px 3px 1px !important;
+      font-size: 9.5px !important;
+      font-weight: 900 !important;
+      letter-spacing: -0.3px !important;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.65) !important;
+      box-shadow: inset 0 2px 3px rgba(255,255,255,0.55), inset 0 -3px 5px rgba(0,0,0,0.45), 0 2px 6px rgba(0,0,0,0.75) !important;
+      border: 1px solid rgba(255,255,255,0.28) !important;
+      box-sizing: border-box !important;
+    }
+    .sbar-r-w { background: linear-gradient(90deg, #65a30d 0%, #a3e635 45%, #4d7c0f 100%) !important; color: #052e16 !important; text-shadow: none !important; }
+    .sbar-r-b { background: linear-gradient(90deg, #15803d 0%, #4ade80 45%, #14532d 100%) !important; color: #ffffff !important; }
+    .sbar-l-w { background: linear-gradient(90deg, #0284c7 0%, #38bdf8 45%, #0369a1 100%) !important; color: #082f49 !important; text-shadow: none !important; }
+    .sbar-l-b { background: linear-gradient(90deg, #1d4ed8 0%, #60a5fa 45%, #1e3a8a 100%) !important; color: #ffffff !important; }
+    body.in-syn .spark {
+      height: 22px !important;
+      border-radius: 8px 8px 0 0 !important;
+      background: radial-gradient(ellipse at bottom, #ffffff 0%, #38bdf8 45%, transparent 80%) !important;
+      box-shadow: 0 -4px 16px #38bdf8 !important;
+    }
+    body.in-syn .piano { height: 150px !important; background: #000 !important; }
+    body.in-syn .wk {
+      height: 150px !important;
+      background: linear-gradient(180deg, #e2e8f0 0%, #ffffff 14%, #f8fafc 88%, #cbd5e1 100%) !important;
+      border: 1px solid #475569 !important;
+      border-top: none !important;
+      border-radius: 0 0 6px 6px !important;
+      box-shadow: inset 0 -4px 6px rgba(0,0,0,0.18) !important;
+      transition: transform 0.05s !important;
+    }
+    body.in-syn .bk {
+      height: 92px !important;
+      background: linear-gradient(180deg, #334155 0%, #0f172a 18%, #020617 85%, #1e293b 100%) !important;
+      border: 1px solid #000 !important;
+      border-top: none !important;
+      border-radius: 0 0 5px 5px !important;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.8), inset 0 -3px 4px rgba(255,255,255,0.15) !important;
+    }
+    body.in-syn .wk.syn-r { background: linear-gradient(180deg, #bef264 0%, #84cc16 100%) !important; transform: translateY(3px) !important; box-shadow: 0 0 16px #84cc16 !important; }
+    body.in-syn .bk.syn-r { background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%) !important; transform: translateY(2px) !important; box-shadow: 0 0 14px #22c55e !important; }
+    body.in-syn .wk.syn-l { background: linear-gradient(180deg, #7dd3fc 0%, #0ea5e9 100%) !important; transform: translateY(3px) !important; box-shadow: 0 0 16px #38bdf8 !important; }
+    body.in-syn .bk.syn-l { background: linear-gradient(180deg, #60a5fa 0%, #2563eb 100%) !important; transform: translateY(2px) !important; box-shadow: 0 0 14px #3b82f6 !important; }
+  `;
+  document.head.appendChild(synRealStyle);
+    const pwEl = document.getElementById('pw');
+  if (pwEl && pwEl.parentElement) pwEl.parentElement.id = 'pianoMainBox';
+
+  const stopBtn = document.querySelector('button[onclick="stopSyn()"]');
+  if (stopBtn) {
+    stopBtn.textContent = '✕ Ieși';
+    stopBtn.style.cssText = 'background:#dc2626 !important;color:#fff !important;border-color:#ef4444 !important;font-weight:800 !important;';
+  }
+
+  const _origCycleSynStaff = cycleSynStaff;
+  cycleSynStaff = function() {
+    _origCycleSynStaff();
+    const svg = document.getElementById('staff');
+    if (svg) svg.classList.toggle('syn-staff-on', synStaffMode > 0);
+  };
+
+  checkSynPress = function(pc, midi, el) {
+    const isLeftPress = midi < synSplit;
+    const due = synNotes.filter(n =>
+      !n.played &&
+      n.t <= synTime + 0.14 &&
+      (n.l === isLeftPress) &&
+      ((synHand === 'B') || (synHand === 'R' && !n.l) || (synHand === 'L' && n.l))
+    );
+    if (!due.length) return;
+    const hitN = due.find(n => n.m === midi) || due.find(n => n.pc === pc);
+    if (hitN) {
+      synOk++;
+      if (el) {
+        el.classList.remove('err');
+        el.classList.add('ok');
+        setTimeout(() => el.classList.remove('ok'), 180);
+      }
+    } else {
+      synErr++;
+      if (el) el.classList.add('err');
+    }
+    updSynScore();
+  };
+
+  synLoop = function(ts) {
+    if (!synActive) return;
+    const dt = ((ts - synLastTs) / 1000) * synSpeed;
+    synLastTs = ts;
+
+    if (loopMode === 2 && synTime >= loopB) {
+      synTime = loopA;
+      synNotes.forEach(n => { if (n.t >= loopA - 0.05) n.played = false; });
+      startSynCd();
+    }
+
+    let blocked = false;
+    const activeDue = synNotes.filter(n =>
+      !n.played &&
+      n.t <= synTime + 0.02 &&
+      ((synHand === 'B') || (synHand === 'R' && !n.l) || (synHand === 'L' && n.l))
+    );
+
+    if (synPlaying && !isSwiping && synCd === 0) {
+      synNotes.forEach(n => {
+        if (!n.played && n.t <= synTime + 0.02) {
+          const autoPlay = (synHand === 'R' && n.l) || (synHand === 'L' && !n.l);
+          if (!synWait || autoPlay) {
+            n.played = true;
+            tone(440 * Math.pow(2, (n.m - 69) / 12), 0, Math.max(0.3, n.d / synSpeed));
+          }
+        }
+      });
+
+      if (synWait && activeDue.length > 0) {
+        const usedKeys = new Set();
+        let allHeld = true;
+
+        activeDue.forEach(n => {
+          let cm = n.m;
+          while (cm < 36) cm += 12;
+          while (cm > 95) cm -= 12;
+
+          const sameHandHeld = Array.from(heldM).filter(hm => (hm < synSplit) === n.l);
+          if (sameHandHeld.includes(cm) && !usedKeys.has(cm)) {
+            usedKeys.add(cm);
+          } else {
+            const alt = sameHandHeld.find(hm => (hm % 12) === n.pc && !usedKeys.has(hm));
+            if (alt !== undefined) usedKeys.add(alt);
+            else allHeld = false;
+          }
+        });
+
+        if (allHeld) {
+          activeDue.forEach(n => {
+            n.played = true;
+            tone(440 * Math.pow(2, (n.m - 69) / 12), 0, Math.max(0.3, n.d / synSpeed));
+          });
+        } else {
+          blocked = true;
+        }
+      }
+      if (!blocked) synTime += dt;
+  }
+     const rngEl = document.getElementById('synRange'), curTmEl = document.getElementById('synCurTm');
+    if (rngEl) rngEl.value = Math.max(0, Math.min(1000, Math.round((synTime / synDur) * 1000)));
+    if (curTmEl) curTmEl.textContent = fmtTm(synTime);
+
+    document.querySelectorAll('.wk,.bk').forEach(k => k.classList.remove('syn-l', 'syn-r'));
+    const H = 380, pxPerSec = 105, fmap = {}, L = '\x3C', R = '\x3E';
+    let html = '';
+
+    document.querySelectorAll('.wk').forEach(wk => {
+      const pc = parseInt(wk.dataset.pc, 10);
+      html += L + 'div class="key-guide' + (pc === 0 ? ' oct-g' : '') + '" style="left:' + wk.offsetLeft + 'px;width:' + wk.offsetWidth + 'px"' + R + L + '/div' + R;
+    });
+
+    if (loopMode >= 1) {
+      const yA = H - (loopA - synTime) * pxPerSec;
+      const yB = loopMode === 2 ? H - (loopB - synTime) * pxPerSec : 0;
+      const topY = Math.max(0, Math.min(yA, yB));
+      const botY = Math.min(H, Math.max(yA, loopMode === 2 ? yB : H));
+      if (botY > 0 && topY < H) {
+        html += L + 'div class="loop-bg" style="top:' + topY + 'px;height:' + Math.max(2, botY - topY) + 'px"' + R +
+                L + 'span class="loop-tag"' + R + (loopMode === 2 ? 'LOOP A-B' : 'LOOP A') + L + '/span' + R + L + '/div' + R;
+      }
+    }
+
+    const mStart = Math.max(0, Math.floor(synTime / 2)), mEnd = Math.ceil((synTime + 4.0) / 2);
+    for (let mi = mStart; mi <= mEnd; mi++) {
+      const ym = H - (mi * 2 - synTime) * pxPerSec;
+      if (ym >= 0 && ym <= H) {
+        html += L + 'div class="m-line" style="top:' + ym + 'px"' + R + L + 'span class="m-tag"' + R + 'M' + (mi + 1) + L + '/span' + R + L + '/div' + R;
+      }
+    }
+
+    const spEl = document.querySelector('div[data-m="' + synSplit + '"]');
+    if (spEl) {
+      html += L + 'div class="oct-line split-ln" style="left:' + spEl.offsetLeft + 'px"' + R +
+              L + 'span class="split-tag"' + R + mName(synSplit) + L + '/span' + R + L + '/div' + R;
+    }
+
+    const visCur = Array.of();
+    synNotes.forEach(n => {
+      const yEnd = H - (n.t - synTime) * pxPerSec;
+      const h = Math.max(14, n.d * pxPerSec - 3);
+      const yTop = yEnd - h;
+      if (yEnd < 0 || yTop > H) return;
+
+      let cm = n.m;
+      while (cm < 36) cm += 12;
+      while (cm > 95) cm -= 12;
+      const el = document.querySelector('div[data-m="' + cm + '"]');
+      if (!el) return;
+
+      const dim = (synHand === 'R' && n.l) || (synHand === 'L' && !n.l);
+      const isBlk = BLACK.has(cm % 12);
+      const clsHand = n.l ? (isBlk ? 'sbar-l-b' : 'sbar-l-w') : (isBlk ? 'sbar-r-b' : 'sbar-r-w');
+      const noteTxt = typeof convertNoteStr === 'function' ? convertNoteStr(PC_SH.at(cm % 12)) : PC_SH.at(cm % 12);
+      const lbl = (showDig && n.dig ? n.dig + '·' : '') + noteTxt;
+
+      html += L + 'div class="sbar ' + clsHand + (isBlk ? ' bbar' : '') + '" style="left:' + (el.offsetLeft + 1) + 'px;width:' + Math.max(6, el.offsetWidth - 2) + 'px;top:' + yTop + 'px;height:' + h + 'px;opacity:' + (dim ? '0.22' : '1') + '"' + R + lbl + L + '/div' + R;
+
+      const visDur = Math.max(0.11, n.d);
+      if (n.t <= synTime + 0.02 && n.t + visDur >= synTime) {
+        if (!dim) {
+          fmap[cm] = n.dig;
+          visCur.push(n);
+          html += L + 'div class="spark" style="left:' + el.offsetLeft + 'px;width:' + el.offsetWidth + 'px"' + R + L + '/div' + R;
+        }
+        el.classList.add(n.l ? 'syn-l' : 'syn-r');
+      }
+    });
+
+    const stList = activeDue.length ? activeDue : visCur;
+    if (synStaffMode > 0) {
+      const sig = stList.map(x => x.m).join(',');
+      if (sig !== lastSynSig) {
+        lastSynSig = sig;
+        cur = stList.map((x, idx) => {
+          const pc = x.m % 12, clef = x.l ? 'B' : 'T', st = stepFor(x.m, ST_SH.at(pc), clef), acc = BLACK.has(pc) ? 1 : 0;
+          return { m: x.m, pc: pc, n: PC_SH.at(pc), st: st, acc: acc, clef: clef, k: clef + '_' + x.m + '_' + idx };
+        });
+        hits.clear();
+        rP();
+      }
+      if (synStaffMode === 2) {
+        synStream = Array.of();
+        synNotes.forEach(n => {
+          const dtN = n.t - synTime;
+          if (dtN >= -0.05 && dtN <= 2.2) {
+            const pc = n.m % 12, clef = n.l ? 'B' : 'T', st = stepFor(n.m, ST_SH.at(pc), clef), acc = BLACK.has(pc) ? 1 : 0, cx = Math.max(94, Math.round(94 + dtN * 95));
+            synStream.push({ m: n.m, st: st, acc: acc, l: n.l, cx: cx, due: (dtN <= 0.04) });
+          }
+        });
+      }
+      drS();
+    }
+
+    document.getElementById('synLayer').innerHTML = html;
+    showFingersOnKeys(fmap);
+    synReq = requestAnimationFrame(synLoop);
+  };
+})();
+</script>
+  a
 </body>
 </html>
