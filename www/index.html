@@ -2206,31 +2206,55 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
 </script>
 <script>
 (function(){
-  // 1. Când pornești Portativul în Synthesia: îl facem compact (135px) + temă închisă, ca să încapă și portativul, și barele, și clapele pe ecran!
+  // 1. Portativ lat pe toată lățimea ecranului (100%) + dimensiune echilibrată (165px) în Synthesia
   const synStaffFix = document.createElement('style');
   synStaffFix.textContent = `
+    body.in-syn #topBox {
+      padding: 4px 0 !important;
+    }
+    body.in-syn #topBox #cname,
+    body.in-syn #topBox #cinfo {
+      padding: 0 8px !important;
+    }
     body.in-syn #topBox #staff.syn-staff-on {
-      height: 135px !important;
-      background: #0d131d !important;
-      border: 1px solid #1e293b !important;
-      border-radius: 8px !important;
-      margin-bottom: 4px !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      height: 165px !important;
+      background: #0b111e !important;
+      border: none !important;
+      border-top: 1px solid #1e293b !important;
+      border-bottom: 1px solid #1e293b !important;
+      border-radius: 0 !important;
+      margin: 4px 0 !important;
+      display: block !important;
     }
     body.in-syn #topBox #staff.syn-staff-on line {
       stroke: #475569 !important;
-      stroke-width: 1.4 !important;
+      stroke-width: 1.5 !important;
     }
     body.in-syn #topBox #staff.syn-staff-on text {
       fill: #cbd5e1 !important;
       stroke: #cbd5e1 !important;
     }
     body.in-syn:has(#staff.syn-staff-on) #synLayer {
-      height: 245px !important;
+      height: 225px !important;
     }
   `;
   document.head.appendChild(synStaffFix);
 
-  // 2. Fixează poziția exactă a Cheii Fa (punctele încadrează linia a 4-a = Fa3) + colorează notele pe portativ la fel ca în Synthesia
+  let lastStaffErrTs = 0;
+
+  // Marchează pe portativ dacă ultima apăsare a fost greșită
+  const _prevCheckSynPress = checkSynPress;
+  checkSynPress = function(pc, midi, el) {
+    const prevErr = synErr;
+    _prevCheckSynPress(pc, midi, el);
+    if (synErr > prevErr) {
+      lastStaffErrTs = performance.now();
+    }
+  };
+
+  // 2. Extinde liniile portativului de la un capăt la altul, aliniază simetric Cheia Fa și colorează notele (Verde/Albastru + Roșu la greșeală)
   const _prevDrSSyn = drS;
   drS = function() {
     _prevDrSSyn();
@@ -2238,21 +2262,59 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     if (!staffSvg) return;
     const isGrand = (hand === 'B' || (synActive && synStaffMode > 0));
 
+    if (synActive && synStaffMode > 0) {
+      staffSvg.setAttribute('viewBox', '0 0 420 215');
+      staffSvg.setAttribute('preserveAspectRatio', 'none');
+      staffSvg.querySelectorAll('line').forEach(ln => {
+        const x1 = parseFloat(ln.getAttribute('x1'));
+        const x2 = parseFloat(ln.getAttribute('x2'));
+        if (!isNaN(x1) && !isNaN(x2) && (x2 - x1) > 150) {
+          ln.setAttribute('x1', '0');
+          ln.setAttribute('x2', '420');
+        }
+      });
+    } else {
+      staffSvg.setAttribute('viewBox', isGrand ? '0 0 340 240' : '0 0 340 130');
+      staffSvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    }
+
+    // Aliniază simetric cele două puncte ale Cheii Fa pe linia a 4-a (Fa3)
     staffSvg.querySelectorAll('text').forEach(t => {
       if (t.textContent.includes('\uD834\uDD22')) {
-        t.setAttribute('y', isGrand ? '152' : '66');
+        t.setAttribute('y', isGrand ? '158' : '72');
       }
     });
 
+    // Colorează notele pe portativ identic cu Synthesia + Verde la corect / Roșu la greșit
     if (synActive && synStaffMode > 0) {
-      staffSvg.querySelectorAll('ellipse').forEach(el => {
+      const isErrFlash = (performance.now() - lastStaffErrTs) < 350;
+      const ellipses = Array.from(staffSvg.querySelectorAll('ellipse'));
+
+      // Găsește cele mai din stânga note (notele curente de lovit)
+      let minCx = Infinity;
+      ellipses.forEach(el => {
+        const cx = parseFloat(el.getAttribute('cx'));
+        if (!isNaN(cx) && cx < minCx) minCx = cx;
+      });
+
+      ellipses.forEach(el => {
+        const cx = parseFloat(el.getAttribute('cx'));
         const cy = parseFloat(el.getAttribute('cy'));
-        el.setAttribute('fill', cy > 105 ? '#38bdf8' : '#a3e635');
+        const isCurrent = Math.abs(cx - minCx) < 14;
+        const isHit = el.classList.contains('ok-n');
+
+        let col = cy > 105 ? '#38bdf8' : '#a3e635';
+        if (isHit) col = '#22c55e';
+        else if (isCurrent && isErrFlash) col = '#ef4444';
+
+        el.setAttribute('fill', col);
+        el.style.fill = col;
       });
     }
   };
 })();
 </script>
+  
   
 </body>
 </html>
