@@ -2204,6 +2204,55 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   };
 })();
 </script>
-  a
+<script>
+(function(){
+  // 1. Când pornești Portativul în Synthesia: îl facem compact (135px) + temă închisă, ca să încapă și portativul, și barele, și clapele pe ecran!
+  const synStaffFix = document.createElement('style');
+  synStaffFix.textContent = `
+    body.in-syn #topBox #staff.syn-staff-on {
+      height: 135px !important;
+      background: #0d131d !important;
+      border: 1px solid #1e293b !important;
+      border-radius: 8px !important;
+      margin-bottom: 4px !important;
+    }
+    body.in-syn #topBox #staff.syn-staff-on line {
+      stroke: #475569 !important;
+      stroke-width: 1.4 !important;
+    }
+    body.in-syn #topBox #staff.syn-staff-on text {
+      fill: #cbd5e1 !important;
+      stroke: #cbd5e1 !important;
+    }
+    body.in-syn:has(#staff.syn-staff-on) #synLayer {
+      height: 245px !important;
+    }
+  `;
+  document.head.appendChild(synStaffFix);
+
+  // 2. Fixează poziția exactă a Cheii Fa (punctele încadrează linia a 4-a = Fa3) + colorează notele pe portativ la fel ca în Synthesia
+  const _prevDrSSyn = drS;
+  drS = function() {
+    _prevDrSSyn();
+    const staffSvg = document.getElementById('staff');
+    if (!staffSvg) return;
+    const isGrand = (hand === 'B' || (synActive && synStaffMode > 0));
+
+    staffSvg.querySelectorAll('text').forEach(t => {
+      if (t.textContent.includes('\uD834\uDD22')) {
+        t.setAttribute('y', isGrand ? '152' : '66');
+      }
+    });
+
+    if (synActive && synStaffMode > 0) {
+      staffSvg.querySelectorAll('ellipse').forEach(el => {
+        const cy = parseFloat(el.getAttribute('cy'));
+        el.setAttribute('fill', cy > 105 ? '#38bdf8' : '#a3e635');
+      });
+    }
+  };
+})();
+</script>
+  
 </body>
 </html>
