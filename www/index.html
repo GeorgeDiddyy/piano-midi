@@ -2281,7 +2281,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     // Aliniază simetric cele două puncte ale Cheii Fa pe linia a 4-a (Fa3)
     staffSvg.querySelectorAll('text').forEach(t => {
       if (t.textContent.includes('\uD834\uDD22')) {
-                t.setAttribute('y', (synActive && synStaffMode > 0) ? '156' : (hand === 'B' ? '165' : '85'));
+                t.setAttribute('y', (synActive && synStaffMode > 0) ? '153' : (hand === 'B' ? '165' : '85'));
 
       }
     });
