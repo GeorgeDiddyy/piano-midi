@@ -2315,7 +2315,6 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   };
 })();
 </script>
-  
 <script>
 (function(){
   const classicSheetStyle = document.createElement('style');
@@ -2329,8 +2328,8 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     body.in-syn #topBox #cname,
     body.in-syn #topBox #cinfo { padding: 0 8px !important; }
     body.in-syn #topBox #staff.syn-staff-on {
-      height: 165px !important;
-      background: #f8fafc !important;
+      height: 175px !important;
+      background: #ffffff !important;
       border: none !important;
       border-top: 1px solid #cbd5e1 !important;
       border-bottom: 1px solid #cbd5e1 !important;
@@ -2340,14 +2339,14 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     }
     body.in-syn #topBox #staff.syn-staff-on line {
       stroke: #1e293b !important;
-      stroke-width: 1.6 !important;
+      stroke-width: 1.5 !important;
     }
     body.in-syn #topBox #staff.syn-staff-on text {
       fill: #0f172a !important;
-      stroke: #0f172a !important;
+      stroke: none !important;
     }
     body.in-syn:has(#staff.syn-staff-on) #synLayer {
-      height: 225px !important;
+      height: 215px !important;
     }
   `;
   document.head.appendChild(classicSheetStyle);
@@ -2360,6 +2359,37 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     if (synErr > prevErr) lastStaffErrTs = performance.now();
   };
 
+  const _origSyncSynStaff = typeof syncSynStaff === 'function' ? syncSynStaff : null;
+  if (_origSyncSynStaff) {
+    syncSynStaff = function(force) {
+      if (synStaffMode === 1 && synNotes && synNotes.length) {
+        const upc = [];
+        for (let i = 0; i < synNotes.length && upc.length < 5; i++) {
+          const n = synNotes[i];
+          if (!n || n.hit || n.end < synTime - 0.05) continue;
+          if (hand === 'R' && n.hand !== 'R') continue;
+          if (hand === 'L' && n.hand !== 'L') continue;
+          const last = upc[upc.length - 1];
+          if (last && Math.abs(n.time - last.time) < 0.04) {
+            if (!last.midis.includes(n.midi)) last.midis.push(n.midi);
+          } else {
+            upc.push({ time: n.time, midis: [n.midi] });
+          }
+        }
+        const sig = 'FIX5:' + upc.map(g => g.midis.join(',')).join('|');
+        if (force || sig !== lastSynStaffSig) {
+          lastSynStaffSig = sig;
+          customChord = upc.length ? upc[0].midis : [];
+          progList = upc.map(g => ({ name: '', midis: g.midis }));
+          progIdx = 0;
+          drS();
+        }
+        return;
+      }
+      _origSyncSynStaff(force);
+    };
+  }
+
   const _prevDrSSyn = drS;
   drS = function() {
     _prevDrSSyn();
@@ -2367,22 +2397,28 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     if (!staffSvg) return;
     const isGrand = (hand === 'B' || (synActive && synStaffMode > 0));
     const isDarkMain = !synActive && document.body.classList.contains('dark');
-    const SVG_NS = 'http://w3.org';
+        const SVG_NS = staffSvg.namespaceURI;
 
-    staffSvg.setAttribute('viewBox', isGrand ? '0 0 420 215' : '0 0 420 125');
-    staffSvg.setAttribute('preserveAspectRatio', 'none');
+
+    staffSvg.setAttribute('viewBox', isGrand ? '-40 0 420 230' : '-40 0 420 130');
+    staffSvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+
     staffSvg.querySelectorAll('line').forEach(ln => {
       const x1 = parseFloat(ln.getAttribute('x1'));
       const x2 = parseFloat(ln.getAttribute('x2'));
       if (!isNaN(x1) && !isNaN(x2) && (x2 - x1) > 150) {
-        ln.setAttribute('x1', '0');
-        ln.setAttribute('x2', '420');
+        ln.setAttribute('x1', '-120');
+        ln.setAttribute('x2', '460');
       }
     });
 
     staffSvg.querySelectorAll('text').forEach(t => {
-      if (t.textContent.includes('\uD834\uDD22')) {
-        t.setAttribute('y', (synActive && synStaffMode > 0) ? '153' : (hand === 'B' ? '165' : '85'));
+      const txt = t.textContent || '';
+      if (txt.includes('\uD834\uDD1E')) {
+        t.setAttribute('x', '-28');
+      } else if (txt.includes('\uD834\uDD22')) {
+        t.setAttribute('x', '-26');
+        t.setAttribute('y', isGrand ? '164' : '84');
       }
     });
 
@@ -2400,11 +2436,11 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     if (!isNaN(minCx) && minCx < 400) {
       const cursorRect = document.createElementNS(SVG_NS, 'rect');
       cursorRect.setAttribute('class', 'classic-cursor');
-      cursorRect.setAttribute('x', String(minCx - 16));
-      cursorRect.setAttribute('y', isGrand ? '12' : '10');
-      cursorRect.setAttribute('width', '32');
-      cursorRect.setAttribute('height', isGrand ? '190' : '105');
-      cursorRect.setAttribute('rx', '8');
+      cursorRect.setAttribute('x', String(minCx - 15));
+      cursorRect.setAttribute('y', isGrand ? '10' : '8');
+      cursorRect.setAttribute('width', '30');
+      cursorRect.setAttribute('height', isGrand ? '205' : '112');
+      cursorRect.setAttribute('rx', '7');
       cursorRect.setAttribute('fill', isDarkMain ? 'rgba(255,255,255,0.09)' : 'rgba(15, 23, 42, 0.08)');
       staffSvg.insertBefore(cursorRect, ellipses[0]);
     }
@@ -2423,12 +2459,13 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
 
       el.setAttribute('fill', col);
       el.style.fill = col;
-      el.setAttribute('rx', '7.2');
-      el.setAttribute('ry', '5.2');
+      el.setAttribute('rx', '6.8');
+      el.setAttribute('ry', '4.8');
+      el.setAttribute('transform', `rotate(-20 ${cx} ${cy})`);
 
       const midLineY = (isGrand && cy > 105) ? 140 : 54;
       const stemDown = cy <= midLineY;
-      const stemX = stemDown ? (cx - 6.4) : (cx + 6.4);
+      const stemX = stemDown ? (cx - 5.8) : (cx + 5.8);
       const stemY2 = stemDown ? (cy + 34) : (cy - 34);
 
       const stem = document.createElementNS(SVG_NS, 'line');
@@ -2438,12 +2475,15 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
       stem.setAttribute('x2', String(stemX));
       stem.setAttribute('y2', String(stemY2));
       stem.setAttribute('stroke', col);
-      stem.setAttribute('stroke-width', '2');
+      stem.setAttribute('stroke-width', '1.8');
       staffSvg.appendChild(stem);
     });
   };
 })();
-                                          </script>
+</script>
+  
+
+                                          
   
 </body>
 </html>
