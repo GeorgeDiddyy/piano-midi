@@ -2469,7 +2469,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     if (!document.getElementById('blackClefsFix')) {
       const st = document.createElement('style');
       st.id = 'blackClefsFix';
-      st.textContent = '#topBox #staff .exact-clef path, #topBox #staff .exact-clef circle, #topBox #staff path, #topBox #staff polygon { fill: #111111 !important; stroke: none !important; } #topBox #staff text { fill: #111111 !important; font-weight: bold !important; }';
+      st.textContent = '#topBox #staff .exact-clef path, #topBox #staff .exact-clef circle { fill: #111111 !important; stroke: none !important; } #topBox #staff text { fill: #111111 !important; font-weight: bold !important; }';
       document.head.appendChild(st);
     }
 
@@ -2512,20 +2512,34 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
       cursorRect.setAttribute('class', 'classic-cursor');
       cursorRect.setAttribute('x', String(startX - 18));
       cursorRect.setAttribute('y', String(topY));
-      cursorRect.setAttribute('width', '42');
+      cursorRect.setAttribute('width', '36');
       cursorRect.setAttribute('height', String(botY - topY));
       cursorRect.setAttribute('rx', '7');
       cursorRect.setAttribute('fill', 'rgba(0, 0, 0, 0.08)');
       staffSvg.insertBefore(cursorRect, ellipses[0]);
     }
 
+    staffSvg.querySelectorAll('g:not(.exact-clef)').forEach(g => {
+      const firstLine = g.querySelector('line');
+      if (!firstLine) return;
+      const origX = parseFloat(firstLine.getAttribute('x1')) + 3;
+      const matchedCol = visibleCols.find(c => Math.abs(c.origX - origX) < 48);
+      if (matchedCol) {
+        const idx = visibleCols.indexOf(matchedCol);
+        const targetAccX = startX + idx * colGap - 18;
+        g.setAttribute('transform', `translate(${targetAccX - origX}, 0)`);
+        g.setAttribute('stroke', '#111111');
+        g.querySelectorAll('line, path').forEach(ch => ch.setAttribute('stroke', '#111111'));
+      } else {
+        g.style.display = 'none';
+      }
+    });
+
     const rx = step * 0.72, ry = step * 0.50;
     visibleCols.forEach((colObj, idx) => {
-      // Sortează notele din aceeași coloană de jos în sus și le așază în trepte fine
-      colObj.items.sort((a, b) => parseFloat(b.getAttribute('cy')) - parseFloat(a.getAttribute('cy')));
-      colObj.items.forEach((el, noteIdx) => {
+      const targetX = startX + idx * colGap;
+      colObj.items.forEach(el => {
         el.style.display = '';
-        const targetX = startX + idx * colGap + noteIdx * (step * 0.65);
         const cy = parseFloat(el.getAttribute('cy'));
         const isHit = el.classList.contains('ok-n');
         let col = '#111111';
@@ -2541,8 +2555,8 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
       });
     });
 
-    // Păstrează liniile suplimentare scurte (ledger lines) strict orizontale sub/peste note
     staffSvg.querySelectorAll('line').forEach(ln => {
+      if (ln.closest('g')) return;
       const x1 = parseFloat(ln.getAttribute('x1'));
       const x2 = parseFloat(ln.getAttribute('x2'));
       const y1 = parseFloat(ln.getAttribute('y1'));
@@ -2557,7 +2571,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
           ln.style.display = '';
           ln.removeAttribute('transform');
           ln.setAttribute('x1', String(nx - 14));
-          ln.setAttribute('x2', String(nx + 22));
+          ln.setAttribute('x2', String(nx + 14));
         } else {
           ln.style.display = 'none';
         }
@@ -2566,6 +2580,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   };
 })();
 </script>
+  
   
   
   
