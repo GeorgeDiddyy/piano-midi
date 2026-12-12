@@ -2317,39 +2317,36 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
 </script>
 <script>
 (function(){
-  const classicSheetStyle = document.createElement('style');
-  classicSheetStyle.textContent = `
+  const engravedStyle = document.createElement('style');
+  engravedStyle.textContent = `
     #topBox #staff {
       width: 100% !important;
       max-width: 100% !important;
+      background: #ffffff !important;
       border-radius: 10px !important;
     }
     body.in-syn #topBox { padding: 4px 0 !important; }
     body.in-syn #topBox #cname,
     body.in-syn #topBox #cinfo { padding: 0 8px !important; }
     body.in-syn #topBox #staff.syn-staff-on {
-      height: 175px !important;
+      height: 185px !important;
       background: #ffffff !important;
       border: none !important;
-      border-top: 1px solid #cbd5e1 !important;
-      border-bottom: 1px solid #cbd5e1 !important;
+      border-top: 1px solid #e2e8f0 !important;
+      border-bottom: 1px solid #e2e8f0 !important;
       border-radius: 0 !important;
       margin: 4px 0 !important;
       display: block !important;
     }
-    body.in-syn #topBox #staff.syn-staff-on line {
-      stroke: #1e293b !important;
-      stroke-width: 1.5 !important;
-    }
-    body.in-syn #topBox #staff.syn-staff-on text {
-      fill: #0f172a !important;
-      stroke: none !important;
+    #topBox #staff line {
+      stroke: #111111 !important;
+      stroke-width: 1.6 !important;
     }
     body.in-syn:has(#staff.syn-staff-on) #synLayer {
-      height: 215px !important;
+      height: 205px !important;
     }
   `;
-  document.head.appendChild(classicSheetStyle);
+  document.head.appendChild(engravedStyle);
 
   let lastStaffErrTs = 0;
   const _prevCheckSynPress = checkSynPress;
@@ -2376,7 +2373,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
             upc.push({ time: n.time, midis: [n.midi] });
           }
         }
-        const sig = 'FIX5:' + upc.map(g => g.midis.join(',')).join('|');
+        const sig = 'ENG5:' + upc.map(g => g.midis.join(',')).join('|');
         if (force || sig !== lastSynStaffSig) {
           lastSynStaffSig = sig;
           customChord = upc.length ? upc[0].midis : [];
@@ -2390,97 +2387,168 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     };
   }
 
+  function drawEngravedTreble(svg, ns, x, g2Y, step) {
+    const g = document.createElementNS(ns, 'g');
+    g.setAttribute('class', 'exact-clef');
+    const s = step / 24;
+    g.setAttribute('transform', `translate(${x}, ${g2Y}) scale(${s})`);
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('fill', '#111111');
+    p.setAttribute('d',
+      'M 8.5 -108 C 15.5 -108, 21 -97, 21 -83 C 21 -66, 10 -51, -3 -38 L 2.5 -12 ' +
+      'C 4.5 -12.5, 6.5 -12.8, 8.5 -12.8 C 22.5 -12.8, 32 -2.5, 32 11 C 32 23, 24 32.5, 12 35.2 ' +
+      'L 16.5 57 C 18.5 67, 13.5 76.5, 3.5 78.5 C -6.5 80.5, -15.5 74, -17 65 C -18.2 57.5, -13 51, -6 51 ' +
+      'C 0.5 51, 5 55.8, 5 61.5 C 5 66.8, 1 71, -4.2 71.5 C -2 74, 1.5 74.8, 5 74 C 11.5 72.5, 14.5 65.5, 13 57.5 ' +
+      'L 8.5 35.8 C 6 36.2, 3.2 36.4, 0.5 36.4 C -19.5 36.4, -33 21.5, -33 2.5 C -33 -16.5, -19 -31, -6.5 -43.5 ' +
+      'L -11 -66.5 C -13.5 -79, -11.5 -93, -3.5 -102.5 C 0.5 -107, 4.5 -108, 8.5 -108 Z ' +
+      'M 7.5 -96.5 C 4.5 -96.5, 1 -93.5, -1.5 -88.5 C -5.5 -80.5, -6.5 -69.5, -4.5 -58.5 L -2.5 -47.5 ' +
+      'C 7.5 -58, 15.5 -69.5, 15.5 -82.5 C 15.5 -91.5, 12 -96.5, 7.5 -96.5 Z ' +
+      'M -1.5 -27.5 C -12.5 -17, -23.5 -5.5, -23.5 10.5 C -23.5 23.5, -13.5 32.5, 0.5 32.5 ' +
+      'C 3 32.5, 5.5 32.2, 7.8 31.6 L 1.2 -0.5 C -5.5 1.2, -10 6.8, -10 13.5 C -10 19.2, -6.2 23.8, -1 25.5 ' +
+      'C -1.5 26.5, -2.5 26.8, -3.5 26.5 C -11.5 24.2, -16.5 17.2, -16.5 9.2 C -16.5 0.5, -10.2 -7.2, -1 -10.5 L -1.5 -27.5 Z ' +
+      'M 4.5 -1.2 L 11 30.5 C 19.5 28, 24.5 20.5, 24.5 11.5 C 24.5 2.2, 17.5 -3.5, 8.5 -3.5 C 7 -3.5, 5.7 -3.3, 4.5 -1.2 Z'
+    );
+    g.appendChild(p);
+    svg.appendChild(g);
+  }
+    function drawEngravedBass(svg, ns, x, f3Y, step) {
+    const g = document.createElementNS(ns, 'g');
+    g.setAttribute('class', 'exact-clef');
+    const s = step / 24;
+    g.setAttribute('transform', `translate(${x}, ${f3Y}) scale(${s})`);
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('fill', '#111111');
+    p.setAttribute('d',
+      'M -26 -2 C -26 -16, -15 -25, -1 -25 C 16 -25, 27 -13, 27 4 ' +
+      'C 27 25, 8 44, -27 56 C -28.5 56.5, -29.5 54.5, -28 53.5 ' +
+      'C -1 39, 14 22, 14 3 C 14 -11, 6 -20, -4 -20 ' +
+      'C -12 -20, -17 -14.5, -17 -8.5 C -16.5 -9, -15 -9.5, -13.5 -9.5 ' +
+      'C -8 -9.5, -4 -5.2, -4 0.2 C -4 5.8, -8.5 10.2, -14.5 10.2 ' +
+      'C -21.5 10.2, -26 4.8, -26 -2 Z'
+    );
+    g.appendChild(p);
+    const d1 = document.createElementNS(ns, 'circle');
+    d1.setAttribute('cx', '37'); d1.setAttribute('cy', '-11.5'); d1.setAttribute('r', '5.2'); d1.setAttribute('fill', '#111111');
+    g.appendChild(d1);
+    const d2 = document.createElementNS(ns, 'circle');
+    d2.setAttribute('cx', '37'); d2.setAttribute('cy', '11.5'); d2.setAttribute('r', '5.2'); d2.setAttribute('fill', '#111111');
+    g.appendChild(d2);
+    svg.appendChild(g);
+  }
+
   const _prevDrSSyn = drS;
   drS = function() {
     _prevDrSSyn();
     const staffSvg = document.getElementById('staff');
     if (!staffSvg) return;
     const isGrand = (hand === 'B' || (synActive && synStaffMode > 0));
-    const isDarkMain = !synActive && document.body.classList.contains('dark');
-        const SVG_NS = staffSvg.namespaceURI;
+    const SVG_NS = staffSvg.namespaceURI;
 
-
-    staffSvg.setAttribute('viewBox', isGrand ? '-40 0 420 230' : '-40 0 420 130');
+    staffSvg.setAttribute('viewBox', isGrand ? '-20 0 400 230' : '-20 0 400 135');
     staffSvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
 
+    const staffLinesY = [];
     staffSvg.querySelectorAll('line').forEach(ln => {
       const x1 = parseFloat(ln.getAttribute('x1'));
       const x2 = parseFloat(ln.getAttribute('x2'));
+      const y1 = parseFloat(ln.getAttribute('y1'));
       if (!isNaN(x1) && !isNaN(x2) && (x2 - x1) > 150) {
-        ln.setAttribute('x1', '-120');
-        ln.setAttribute('x2', '460');
+        ln.setAttribute('x1', '-5');
+        ln.setAttribute('x2', '365');
+        if (!isNaN(y1)) staffLinesY.push(y1);
       }
     });
+    staffLinesY.sort((a, b) => a - b);
 
+    staffSvg.querySelectorAll('.exact-clef, .classic-stem, .classic-cursor').forEach(n => n.remove());
     staffSvg.querySelectorAll('text').forEach(t => {
       const txt = t.textContent || '';
-      if (txt.includes('\uD834\uDD1E')) {
-        t.setAttribute('x', '-28');
-      } else if (txt.includes('\uD834\uDD22')) {
-        t.setAttribute('x', '-26');
-        t.setAttribute('y', isGrand ? '164' : '84');
-      }
+      if (txt.includes('\uD834\uDD1E') || txt.includes('\uD834\uDD22')) t.style.display = 'none';
     });
 
-    staffSvg.querySelectorAll('.classic-stem, .classic-cursor').forEach(n => n.remove());
+    let step = 12;
+    if (staffLinesY.length >= 5) {
+      step = staffLinesY[1] - staffLinesY[0];
+      if (isGrand && staffLinesY.length >= 10) {
+        drawEngravedTreble(staffSvg, SVG_NS, 22, staffLinesY[3], step);
+        drawEngravedBass(staffSvg, SVG_NS, 20, staffLinesY[6], staffLinesY[6] - staffLinesY[5]);
+      } else if (hand === 'L') {
+        drawEngravedBass(staffSvg, SVG_NS, 20, staffLinesY[1], step);
+      } else {
+        drawEngravedTreble(staffSvg, SVG_NS, 22, staffLinesY[3], step);
+      }
+    }
 
     const ellipses = Array.from(staffSvg.querySelectorAll('ellipse'));
     if (!ellipses.length) return;
 
-    let minCx = Infinity;
+    const cols = [];
     ellipses.forEach(el => {
       const cx = parseFloat(el.getAttribute('cx'));
-      if (!isNaN(cx) && cx < minCx) minCx = cx;
+      let found = cols.find(c => Math.abs(c.origX - cx) < 12);
+      if (!found) { found = { origX: cx, items: [] }; cols.push(found); }
+      found.items.push(el);
     });
+    cols.sort((a, b) => a.origX - b.origX);
 
-    if (!isNaN(minCx) && minCx < 400) {
+    const visibleCols = cols.slice(0, 5);
+    cols.slice(5).forEach(c => c.items.forEach(el => { el.style.display = 'none'; }));
+
+    const startX = 95, colGap = 54;
+    const isErrFlash = (performance.now() - lastStaffErrTs) < 350;
+
+    if (visibleCols.length > 0) {
+      const topY = (staffLinesY[0] || 30) - step * 2.1;
+      const botY = (staffLinesY[staffLinesY.length - 1] || (isGrand ? 190 : 80)) + step * 2.1;
       const cursorRect = document.createElementNS(SVG_NS, 'rect');
       cursorRect.setAttribute('class', 'classic-cursor');
-      cursorRect.setAttribute('x', String(minCx - 15));
-      cursorRect.setAttribute('y', isGrand ? '10' : '8');
-      cursorRect.setAttribute('width', '30');
-      cursorRect.setAttribute('height', isGrand ? '205' : '112');
+      cursorRect.setAttribute('x', String(startX - 17));
+      cursorRect.setAttribute('y', String(topY));
+      cursorRect.setAttribute('width', '34');
+      cursorRect.setAttribute('height', String(botY - topY));
       cursorRect.setAttribute('rx', '7');
-      cursorRect.setAttribute('fill', isDarkMain ? 'rgba(255,255,255,0.09)' : 'rgba(15, 23, 42, 0.08)');
+      cursorRect.setAttribute('fill', 'rgba(0, 0, 0, 0.08)');
       staffSvg.insertBefore(cursorRect, ellipses[0]);
     }
 
-    const isErrFlash = (performance.now() - lastStaffErrTs) < 350;
+    const rx = step * 0.64, ry = step * 0.46, stemLen = step * 3.45;
+    visibleCols.forEach((colObj, idx) => {
+      const targetX = startX + idx * colGap;
+      colObj.items.forEach(el => {
+        el.style.display = '';
+        const cy = parseFloat(el.getAttribute('cy'));
+        const isHit = el.classList.contains('ok-n');
+        let col = '#111111';
+        if (isHit) col = '#16a34a';
+        else if (idx === 0 && isErrFlash) col = '#dc2626';
 
-    ellipses.forEach(el => {
-      const cx = parseFloat(el.getAttribute('cx'));
-      const cy = parseFloat(el.getAttribute('cy'));
-      const isCurrent = Math.abs(cx - minCx) < 14;
-      const isHit = el.classList.contains('ok-n');
+        el.setAttribute('cx', String(targetX));
+        el.setAttribute('fill', col);
+        el.style.fill = col;
+        el.setAttribute('rx', String(rx));
+        el.setAttribute('ry', String(ry));
+        el.setAttribute('transform', `rotate(-22 ${targetX} ${cy})`);
 
-      let col = isDarkMain ? '#f1f5f9' : '#0f172a';
-      if (isHit) col = '#16a34a';
-      else if (isCurrent && isErrFlash) col = '#dc2626';
+        const midLineY = (isGrand && cy > 105) ? (staffLinesY[7] || 140) : (staffLinesY[2] || 54);
+        const stemDown = cy <= midLineY;
+        const stemX = stemDown ? (targetX - rx * 0.86) : (targetX + rx * 0.86);
+        const stemY2 = stemDown ? (cy + stemLen) : (cy - stemLen);
 
-      el.setAttribute('fill', col);
-      el.style.fill = col;
-      el.setAttribute('rx', '6.8');
-      el.setAttribute('ry', '4.8');
-      el.setAttribute('transform', `rotate(-20 ${cx} ${cy})`);
-
-      const midLineY = (isGrand && cy > 105) ? 140 : 54;
-      const stemDown = cy <= midLineY;
-      const stemX = stemDown ? (cx - 5.8) : (cx + 5.8);
-      const stemY2 = stemDown ? (cy + 34) : (cy - 34);
-
-      const stem = document.createElementNS(SVG_NS, 'line');
-      stem.setAttribute('class', 'classic-stem');
-      stem.setAttribute('x1', String(stemX));
-      stem.setAttribute('y1', String(cy));
-      stem.setAttribute('x2', String(stemX));
-      stem.setAttribute('y2', String(stemY2));
-      stem.setAttribute('stroke', col);
-      stem.setAttribute('stroke-width', '1.8');
-      staffSvg.appendChild(stem);
+        const stem = document.createElementNS(SVG_NS, 'line');
+        stem.setAttribute('class', 'classic-stem');
+        stem.setAttribute('x1', String(stemX));
+        stem.setAttribute('y1', String(cy));
+        stem.setAttribute('x2', String(stemX));
+        stem.setAttribute('y2', String(stemY2));
+        stem.setAttribute('stroke', col);
+        stem.setAttribute('stroke-width', '1.7');
+        staffSvg.appendChild(stem);
+      });
     });
   };
 })();
 </script>
+  
   
 
                                           
