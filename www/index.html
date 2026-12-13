@@ -2541,25 +2541,12 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
         el.setAttribute('transform', `rotate(-20 ${cx} ${cy})`);
       });
 
-      const shortLines = Array.from(staffSvg.querySelectorAll('line')).filter(ln => {
-        if (ln.closest('g')) return false;
-        const x1 = parseFloat(ln.getAttribute('x1')), x2 = parseFloat(ln.getAttribute('x2'));
+            staffSvg.querySelectorAll('line').forEach(ln => {
+        if (ln.closest('g')) return;
         const y1 = parseFloat(ln.getAttribute('y1')), y2 = parseFloat(ln.getAttribute('y2'));
-        return !isNaN(x1) && !isNaN(x2) && (x2 - x1) <= 150 && Math.abs(y1 - y2) <= 1;
+        if (!isNaN(y1) && !isNaN(y2) && Math.abs(y1 - y2) > 1) ln.style.display = 'none';
       });
-      shortLines.forEach(ln => {
-        const mid = (parseFloat(ln.getAttribute('x1')) + parseFloat(ln.getAttribute('x2'))) / 2;
-        let bestEl = null, bestDist = 999;
-        ellipses.forEach(el => {
-          const d = Math.abs(parseFloat(el.getAttribute('cx')) - mid);
-          if (d < bestDist) { bestDist = d; bestEl = el; }
-        });
-        const targetCx = (bestEl && bestDist < 30) ? parseFloat(bestEl.getAttribute('cx')) : mid;
-        ln.style.display = '';
-        ln.removeAttribute('transform');
-        ln.setAttribute('x1', String(targetCx - 13));
-        ln.setAttribute('x2', String(targetCx + 13));
-      });
+      
 
       staffSvg.querySelectorAll('g:not(.exact-clef)').forEach(g => {
         g.style.display = '';
@@ -2638,9 +2625,9 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
 
   setTimeout(() => {
     if (synActive) return;
-    const mChBtn = document.getElementById('mCh');
+    
     const btnPr = document.getElementById('btnPressedStaff');
-    if (mChBtn && !mChBtn.textContent.includes('OFF')) mChBtn.click();
+
     if (btnPr && !btnPr.textContent.includes('Sir')) {
       for (let i = 0; i < 4; i++) {
         if (btnPr.textContent.includes('Sir')) break;
