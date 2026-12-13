@@ -2493,7 +2493,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     const cols = [];
     ellipses.forEach(el => {
       const cx = parseFloat(el.getAttribute('cx'));
-      let found = cols.find(c => Math.abs(c.origX - cx) < 12);
+      let found = cols.find(c => Math.abs(c.origX - cx) < 22);
       if (!found) { found = { origX: cx, items: [] }; cols.push(found); }
       found.items.push(el);
     });
@@ -2564,12 +2564,12 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
         const firstLine = g.querySelector('line');
         if (!firstLine) return;
         const origX = parseFloat(firstLine.getAttribute('x1')) + 3;
-        const matchedCol = visibleCols.find(c => Math.abs(c.origX - origX) < 48);
+        const matchedCol = visibleCols.find(c => Math.abs(c.origX - origX) < 55);
         if (matchedCol) {
           const idx = visibleCols.indexOf(matchedCol);
           const targetAccX = startX + idx * colGap - 18;
           const origStroke = g.getAttribute('stroke') || '#111111';
-          const finalStroke = (origStroke === '#000' || origStroke === '#000000' || origStroke === '#1e293b') ? '#111111' : origStroke;
+          const finalStroke = (!origStroke || origStroke === 'none' || origStroke === '#000' || origStroke === '#000000' || origStroke === '#1e293b') ? '#111111' : origStroke;
           g.style.display = '';
           g.setAttribute('transform', `translate(${targetAccX - origX}, 0)`);
           g.setAttribute('stroke', finalStroke);
@@ -2586,7 +2586,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
           const cy = parseFloat(el.getAttribute('cy'));
           const isHit = el.classList.contains('ok-n');
           const origCol = el.getAttribute('fill') || '#111111';
-          let col = (origCol === '#000' || origCol === '#000000' || origCol === '#1e293b') ? '#111111' : origCol;
+          let col = (!origCol || origCol === 'none' || origCol === '#000' || origCol === '#000000' || origCol === '#1e293b') ? '#111111' : origCol;
           if (isHit) col = '#16a34a';
           else if (idx === 0 && isErrFlash) col = '#dc2626';
 
@@ -2625,6 +2625,8 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   };
 })();
 </script>
+  
+
   
           
   
