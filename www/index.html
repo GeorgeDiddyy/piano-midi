@@ -2499,8 +2499,11 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     });
     cols.sort((a, b) => a.origX - b.origX);
 
-    const visibleCols = cols.slice(0, 5);
-    cols.slice(5).forEach(c => c.items.forEach(el => { el.style.display = 'none'; }));
+     const isFluxScroll = (!synActive && typeof mode !== 'undefined' && mode === 'flux') || (synActive && synStaffMode === 2);
+    const visibleCols = isFluxScroll ? cols : cols.slice(0, 5);
+    if (!isFluxScroll) {
+      cols.slice(5).forEach(c => c.items.forEach(el => { el.style.display = 'none'; }));
+    }
 
     const startX = 102, colGap = 56;
     const isErrFlash = (performance.now() - lastStaffErrTs) < 350;
@@ -2525,9 +2528,14 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
       const origX = parseFloat(firstLine.getAttribute('x1')) + 3;
       const matchedCol = visibleCols.find(c => Math.abs(c.origX - origX) < 48);
       if (matchedCol) {
-        const idx = visibleCols.indexOf(matchedCol);
-        const targetAccX = startX + idx * colGap - 18;
-        g.setAttribute('transform', `translate(${targetAccX - origX}, 0)`);
+        g.style.display = '';
+        if (isFluxScroll) {
+          g.removeAttribute('transform');
+        } else {
+          const idx = visibleCols.indexOf(matchedCol);
+          const targetAccX = startX + idx * colGap - 18;
+          g.setAttribute('transform', `translate(${targetAccX - origX}, 0)`);
+        }
         g.setAttribute('stroke', '#111111');
         g.querySelectorAll('line, path').forEach(ch => ch.setAttribute('stroke', '#111111'));
       } else {
@@ -2537,14 +2545,14 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
 
     const rx = step * 0.72, ry = step * 0.50;
     visibleCols.forEach((colObj, idx) => {
-      const targetX = startX + idx * colGap;
+      const targetX = isFluxScroll ? colObj.origX : (startX + idx * colGap);
       colObj.items.forEach(el => {
         el.style.display = '';
         const cy = parseFloat(el.getAttribute('cy'));
         const isHit = el.classList.contains('ok-n');
         let col = '#111111';
         if (isHit) col = '#16a34a';
-        else if (idx === 0 && isErrFlash) col = '#dc2626';
+        else if (!isFluxScroll && idx === 0 && isErrFlash) col = '#dc2626';
 
         el.setAttribute('cx', String(targetX));
         el.setAttribute('fill', col);
@@ -2567,7 +2575,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
         const matchedCol = visibleCols.find(c => Math.abs(c.origX - midOrig) < 18);
         if (matchedCol) {
           const idx = visibleCols.indexOf(matchedCol);
-          const nx = startX + idx * colGap;
+          const nx = isFluxScroll ? matchedCol.origX : (startX + idx * colGap);
           ln.style.display = '';
           ln.removeAttribute('transform');
           ln.setAttribute('x1', String(nx - 14));
@@ -2580,6 +2588,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   };
 })();
 </script>
+  
   
   
   
