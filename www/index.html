@@ -1141,7 +1141,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
 
     const steps = Array.of(23, 17, 11, 5, 0);
     
-  let stepIdx = 0;
+  let stepIdx = 2;
 
   const bIn = document.createElement('button');
   bIn.textContent = '◀';
@@ -2499,16 +2499,13 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     });
     cols.sort((a, b) => a.origX - b.origX);
 
-     const isFluxScroll = (!synActive && typeof mode !== 'undefined' && mode === 'flux') || (synActive && synStaffMode === 2);
-    const visibleCols = isFluxScroll ? cols : cols.slice(0, 5);
-    if (!isFluxScroll) {
-      cols.slice(5).forEach(c => c.items.forEach(el => { el.style.display = 'none'; }));
-    }
+    const btnPrTxt = (document.getElementById('btnPressedStaff') || {}).textContent || '';
+    const isFreeSeqOrFlux = (!synActive && (mode === 'FL' || btnPrTxt.includes('Flux') || btnPrTxt.includes('Sir'))) || (synActive && synStaffMode === 2);
 
     const startX = 102, colGap = 56;
     const isErrFlash = (performance.now() - lastStaffErrTs) < 350;
 
-    if (visibleCols.length > 0) {
+    if (ellipses.length > 0 && !btnPrTxt.includes('Sir')) {
       const topY = (staffLinesY[0] || 30) - step * 2.1;
       const botY = (staffLinesY[staffLinesY.length - 1] || (isGrand ? 190 : 80)) + step * 2.1;
       const cursorRect = document.createElementNS(SVG_NS, 'rect');
@@ -2522,72 +2519,107 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
       staffSvg.insertBefore(cursorRect, ellipses[0]);
     }
 
-    staffSvg.querySelectorAll('g:not(.exact-clef)').forEach(g => {
-      const firstLine = g.querySelector('line');
-      if (!firstLine) return;
-      const origX = parseFloat(firstLine.getAttribute('x1')) + 3;
-      const matchedCol = visibleCols.find(c => Math.abs(c.origX - origX) < 48);
-      if (matchedCol) {
-        g.style.display = '';
-        if (isFluxScroll) {
-          g.removeAttribute('transform');
-        } else {
-          const idx = visibleCols.indexOf(matchedCol);
-          const targetAccX = startX + idx * colGap - 18;
-          g.setAttribute('transform', `translate(${targetAccX - origX}, 0)`);
-        }
-        g.setAttribute('stroke', '#111111');
-        g.querySelectorAll('line, path').forEach(ch => ch.setAttribute('stroke', '#111111'));
-      } else {
-        g.style.display = 'none';
-      }
-    });
-
     const rx = step * 0.72, ry = step * 0.50;
-    visibleCols.forEach((colObj, idx) => {
-      const targetX = isFluxScroll ? colObj.origX : (startX + idx * colGap);
-      colObj.items.forEach(el => {
-        el.style.display = '';
-        const cy = parseFloat(el.getAttribute('cy'));
-        const isHit = el.classList.contains('ok-n');
-        let col = '#111111';
-        if (isHit) col = '#16a34a';
-        else if (!isFluxScroll && idx === 0 && isErrFlash) col = '#dc2626';
 
-        el.setAttribute('cx', String(targetX));
-        el.setAttribute('fill', col);
-        el.style.fill = col;
+    if (isFreeSeqOrFlux) {
+      ellipses.forEach(el => {
+        const cx = parseFloat(el.getAttribute('cx'));
+        const cy = parseFloat(el.getAttribute('cy'));
+        el.style.display = '';
+        el.setAttribute('fill', '#111111');
+        el.style.fill = '#111111';
         el.setAttribute('rx', String(rx));
         el.setAttribute('ry', String(ry));
-        el.setAttribute('transform', `rotate(-20 ${targetX} ${cy})`);
+        el.setAttribute('transform', `rotate(-20 ${cx} ${cy})`);
       });
-    });
-
-    staffSvg.querySelectorAll('line').forEach(ln => {
-      if (ln.closest('g')) return;
-      const x1 = parseFloat(ln.getAttribute('x1'));
-      const x2 = parseFloat(ln.getAttribute('x2'));
-      const y1 = parseFloat(ln.getAttribute('y1'));
-      const y2 = parseFloat(ln.getAttribute('y2'));
-      if (!isNaN(x1) && !isNaN(x2) && (x2 - x1) <= 150) {
-        if (Math.abs(y1 - y2) > 1) { ln.style.display = 'none'; return; }
-        const midOrig = (x1 + x2) / 2;
-        const matchedCol = visibleCols.find(c => Math.abs(c.origX - midOrig) < 18);
-        if (matchedCol) {
-          const idx = visibleCols.indexOf(matchedCol);
-          const nx = isFluxScroll ? matchedCol.origX : (startX + idx * colGap);
+      staffSvg.querySelectorAll('g:not(.exact-clef)').forEach(g => {
+        g.style.display = '';
+        g.removeAttribute('transform');
+        g.setAttribute('stroke', '#111111');
+        g.querySelectorAll('line, path').forEach(ch => ch.setAttribute('stroke', '#111111'));
+      });
+      staffSvg.querySelectorAll('line').forEach(ln => {
+        if (ln.closest('g')) return;
+        const x1 = parseFloat(ln.getAttribute('x1'));
+        const x2 = parseFloat(ln.getAttribute('x2'));
+        const y1 = parseFloat(ln.getAttribute('y1'));
+        const y2 = parseFloat(ln.getAttribute('y2'));
+        if (!isNaN(x1) && !isNaN(x2) && (x2 - x1) <= 150) {
+          if (Math.abs(y1 - y2) > 1) { ln.style.display = 'none'; return; }
+          const mid = (x1 + x2) / 2;
           ln.style.display = '';
           ln.removeAttribute('transform');
-          ln.setAttribute('x1', String(nx - 14));
-          ln.setAttribute('x2', String(nx + 14));
-        } else {
-          ln.style.display = 'none';
+          ln.setAttribute('x1', String(mid - 14));
+          ln.setAttribute('x2', String(mid + 14));
         }
-      }
-    });
+      });
+    } else {
+      const visibleCols = cols.slice(0, 5);
+      cols.slice(5).forEach(c => c.items.forEach(el => { el.style.display = 'none'; }));
+
+      staffSvg.querySelectorAll('g:not(.exact-clef)').forEach(g => {
+        const firstLine = g.querySelector('line');
+        if (!firstLine) return;
+        const origX = parseFloat(firstLine.getAttribute('x1')) + 3;
+        const matchedCol = visibleCols.find(c => Math.abs(c.origX - origX) < 48);
+        if (matchedCol) {
+          const idx = visibleCols.indexOf(matchedCol);
+          const targetAccX = startX + idx * colGap - 18;
+          g.style.display = '';
+          g.setAttribute('transform', `translate(${targetAccX - origX}, 0)`);
+          g.setAttribute('stroke', '#111111');
+          g.querySelectorAll('line, path').forEach(ch => ch.setAttribute('stroke', '#111111'));
+        } else {
+          g.style.display = 'none';
+        }
+      });
+
+      visibleCols.forEach((colObj, idx) => {
+        const targetX = startX + idx * colGap;
+        colObj.items.forEach(el => {
+          el.style.display = '';
+          const cy = parseFloat(el.getAttribute('cy'));
+          const isHit = el.classList.contains('ok-n');
+          let col = '#111111';
+          if (isHit) col = '#16a34a';
+          else if (idx === 0 && isErrFlash) col = '#dc2626';
+
+          el.setAttribute('cx', String(targetX));
+          el.setAttribute('fill', col);
+          el.style.fill = col;
+          el.setAttribute('rx', String(rx));
+          el.setAttribute('ry', String(ry));
+          el.setAttribute('transform', `rotate(-20 ${targetX} ${cy})`);
+        });
+      });
+
+      staffSvg.querySelectorAll('line').forEach(ln => {
+        if (ln.closest('g')) return;
+        const x1 = parseFloat(ln.getAttribute('x1'));
+        const x2 = parseFloat(ln.getAttribute('x2'));
+        const y1 = parseFloat(ln.getAttribute('y1'));
+        const y2 = parseFloat(ln.getAttribute('y2'));
+        if (!isNaN(x1) && !isNaN(x2) && (x2 - x1) <= 150) {
+          if (Math.abs(y1 - y2) > 1) { ln.style.display = 'none'; return; }
+          const midOrig = (x1 + x2) / 2;
+          const matchedCol = visibleCols.find(c => Math.abs(c.origX - midOrig) < 18);
+          if (matchedCol) {
+            const idx = visibleCols.indexOf(matchedCol);
+            const nx = startX + idx * colGap;
+            ln.style.display = '';
+            ln.removeAttribute('transform');
+            ln.setAttribute('x1', String(nx - 14));
+            ln.setAttribute('x2', String(nx + 14));
+          } else {
+            ln.style.display = 'none';
+          }
+        }
+      });
+    }
   };
 })();
 </script>
+  
   
   
   
