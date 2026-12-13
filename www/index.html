@@ -2525,18 +2525,21 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
       ellipses.forEach(el => {
         const cx = parseFloat(el.getAttribute('cx'));
         const cy = parseFloat(el.getAttribute('cy'));
+        const origCol = el.getAttribute('fill') || '#111111';
+        const finalCol = (origCol === '#000' || origCol === '#000000' || origCol === '#1e293b') ? '#111111' : origCol;
         el.style.display = '';
-        el.setAttribute('fill', '#111111');
-        el.style.fill = '#111111';
+        el.setAttribute('fill', finalCol);
+        el.style.fill = finalCol;
         el.setAttribute('rx', String(rx));
         el.setAttribute('ry', String(ry));
         el.setAttribute('transform', `rotate(-20 ${cx} ${cy})`);
       });
       staffSvg.querySelectorAll('g:not(.exact-clef)').forEach(g => {
         g.style.display = '';
-        g.removeAttribute('transform');
-        g.setAttribute('stroke', '#111111');
-        g.querySelectorAll('line, path').forEach(ch => ch.setAttribute('stroke', '#111111'));
+        const origStroke = g.getAttribute('stroke') || '#111111';
+        const finalStroke = (origStroke === '#000' || origStroke === '#000000' || origStroke === '#1e293b') ? '#111111' : origStroke;
+        g.setAttribute('stroke', finalStroke);
+        g.querySelectorAll('line, path').forEach(ch => ch.setAttribute('stroke', finalStroke));
       });
       staffSvg.querySelectorAll('line').forEach(ln => {
         if (ln.closest('g')) return;
@@ -2565,10 +2568,12 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
         if (matchedCol) {
           const idx = visibleCols.indexOf(matchedCol);
           const targetAccX = startX + idx * colGap - 18;
+          const origStroke = g.getAttribute('stroke') || '#111111';
+          const finalStroke = (origStroke === '#000' || origStroke === '#000000' || origStroke === '#1e293b') ? '#111111' : origStroke;
           g.style.display = '';
           g.setAttribute('transform', `translate(${targetAccX - origX}, 0)`);
-          g.setAttribute('stroke', '#111111');
-          g.querySelectorAll('line, path').forEach(ch => ch.setAttribute('stroke', '#111111'));
+          g.setAttribute('stroke', finalStroke);
+          g.querySelectorAll('line, path').forEach(ch => ch.setAttribute('stroke', finalStroke));
         } else {
           g.style.display = 'none';
         }
@@ -2580,7 +2585,8 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
           el.style.display = '';
           const cy = parseFloat(el.getAttribute('cy'));
           const isHit = el.classList.contains('ok-n');
-          let col = '#111111';
+          const origCol = el.getAttribute('fill') || '#111111';
+          let col = (origCol === '#000' || origCol === '#000000' || origCol === '#1e293b') ? '#111111' : origCol;
           if (isHit) col = '#16a34a';
           else if (idx === 0 && isErrFlash) col = '#dc2626';
 
@@ -2619,6 +2625,8 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   };
 })();
 </script>
+  
+          
   
   
   
