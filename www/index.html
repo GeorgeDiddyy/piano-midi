@@ -2521,40 +2521,48 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
 
     const rx = step * 0.72, ry = step * 0.50;
 
+    const noteColors = ['#0f172a', '#ef4444', '#2563eb', '#16a34a', '#9333ea', '#ea580c'];
+    const idxR = parseInt(localStorage.getItem('piano_col_R') || '1', 10) % noteColors.length;
+    const idxL = parseInt(localStorage.getItem('piano_col_L') || '2', 10) % noteColors.length;
+    const pickedCol = isGrand ? noteColors[idxR] : (hand === 'L' ? noteColors[idxL] : noteColors[idxR]);
+
     if (isFreeSeqOrFlux) {
       ellipses.forEach(el => {
         const cx = parseFloat(el.getAttribute('cx'));
         const cy = parseFloat(el.getAttribute('cy'));
-        const origCol = el.getAttribute('fill') || '#111111';
-        const finalCol = (origCol === '#000' || origCol === '#000000' || origCol === '#1e293b') ? '#111111' : origCol;
+        const col = isGrand ? (cy > 110 ? noteColors[idxL] : noteColors[idxR]) : pickedCol;
         el.style.display = '';
-        el.setAttribute('fill', finalCol);
-        el.style.fill = finalCol;
+        el.setAttribute('fill', col);
+        el.style.fill = col;
         el.setAttribute('rx', String(rx));
         el.setAttribute('ry', String(ry));
         el.setAttribute('transform', `rotate(-20 ${cx} ${cy})`);
       });
+
+      const shortLines = Array.from(staffSvg.querySelectorAll('line')).filter(ln => {
+        if (ln.closest('g')) return false;
+        const x1 = parseFloat(ln.getAttribute('x1')), x2 = parseFloat(ln.getAttribute('x2'));
+        const y1 = parseFloat(ln.getAttribute('y1')), y2 = parseFloat(ln.getAttribute('y2'));
+        return !isNaN(x1) && !isNaN(x2) && (x2 - x1) <= 150 && Math.abs(y1 - y2) <= 1;
+      });
+      shortLines.forEach(ln => {
+        const mid = (parseFloat(ln.getAttribute('x1')) + parseFloat(ln.getAttribute('x2'))) / 2;
+        let bestEl = null, bestDist = 999;
+        ellipses.forEach(el => {
+          const d = Math.abs(parseFloat(el.getAttribute('cx')) - mid);
+          if (d < bestDist) { bestDist = d; bestEl = el; }
+        });
+        const targetCx = (bestEl && bestDist < 30) ? parseFloat(bestEl.getAttribute('cx')) : mid;
+        ln.style.display = '';
+        ln.removeAttribute('transform');
+        ln.setAttribute('x1', String(targetCx - 13));
+        ln.setAttribute('x2', String(targetCx + 13));
+      });
+
       staffSvg.querySelectorAll('g:not(.exact-clef)').forEach(g => {
         g.style.display = '';
-        const origStroke = g.getAttribute('stroke') || '#111111';
-        const finalStroke = (origStroke === '#000' || origStroke === '#000000' || origStroke === '#1e293b') ? '#111111' : origStroke;
-        g.setAttribute('stroke', finalStroke);
-        g.querySelectorAll('line, path').forEach(ch => ch.setAttribute('stroke', finalStroke));
-      });
-      staffSvg.querySelectorAll('line').forEach(ln => {
-        if (ln.closest('g')) return;
-        const x1 = parseFloat(ln.getAttribute('x1'));
-        const x2 = parseFloat(ln.getAttribute('x2'));
-        const y1 = parseFloat(ln.getAttribute('y1'));
-        const y2 = parseFloat(ln.getAttribute('y2'));
-        if (!isNaN(x1) && !isNaN(x2) && (x2 - x1) <= 150) {
-          if (Math.abs(y1 - y2) > 1) { ln.style.display = 'none'; return; }
-          const mid = (x1 + x2) / 2;
-          ln.style.display = '';
-          ln.removeAttribute('transform');
-          ln.setAttribute('x1', String(mid - 14));
-          ln.setAttribute('x2', String(mid + 14));
-        }
+        g.setAttribute('stroke', pickedCol);
+        g.querySelectorAll('line, path').forEach(ch => ch.setAttribute('stroke', pickedCol));
       });
     } else {
       const visibleCols = cols.slice(0, 5);
@@ -2568,12 +2576,10 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
         if (matchedCol) {
           const idx = visibleCols.indexOf(matchedCol);
           const targetAccX = startX + idx * colGap - 18;
-          const origStroke = g.getAttribute('stroke') || '#111111';
-          const finalStroke = (!origStroke || origStroke === 'none' || origStroke === '#000' || origStroke === '#000000' || origStroke === '#1e293b') ? '#111111' : origStroke;
           g.style.display = '';
           g.setAttribute('transform', `translate(${targetAccX - origX}, 0)`);
-          g.setAttribute('stroke', finalStroke);
-          g.querySelectorAll('line, path').forEach(ch => ch.setAttribute('stroke', finalStroke));
+          g.setAttribute('stroke', pickedCol);
+          g.querySelectorAll('line, path').forEach(ch => ch.setAttribute('stroke', pickedCol));
         } else {
           g.style.display = 'none';
         }
@@ -2585,8 +2591,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
           el.style.display = '';
           const cy = parseFloat(el.getAttribute('cy'));
           const isHit = el.classList.contains('ok-n');
-          const origCol = el.getAttribute('fill') || '#111111';
-          let col = (!origCol || origCol === 'none' || origCol === '#000' || origCol === '#000000' || origCol === '#1e293b') ? '#111111' : origCol;
+          let col = isGrand ? (cy > 110 ? noteColors[idxL] : noteColors[idxR]) : pickedCol;
           if (isHit) col = '#16a34a';
           else if (idx === 0 && isErrFlash) col = '#dc2626';
 
@@ -2601,10 +2606,8 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
 
       staffSvg.querySelectorAll('line').forEach(ln => {
         if (ln.closest('g')) return;
-        const x1 = parseFloat(ln.getAttribute('x1'));
-        const x2 = parseFloat(ln.getAttribute('x2'));
-        const y1 = parseFloat(ln.getAttribute('y1'));
-        const y2 = parseFloat(ln.getAttribute('y2'));
+        const x1 = parseFloat(ln.getAttribute('x1')), x2 = parseFloat(ln.getAttribute('x2'));
+        const y1 = parseFloat(ln.getAttribute('y1')), y2 = parseFloat(ln.getAttribute('y2'));
         if (!isNaN(x1) && !isNaN(x2) && (x2 - x1) <= 150) {
           if (Math.abs(y1 - y2) > 1) { ln.style.display = 'none'; return; }
           const midOrig = (x1 + x2) / 2;
@@ -2623,8 +2626,30 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
       });
     }
   };
+
+  document.querySelectorAll('.kbar button').forEach(b => {
+    const t = b.textContent || '';
+    if (t.includes('Dr') || t.includes('St') || t === '◀' || t === '▶') {
+      b.addEventListener('click', () => setTimeout(drS, 15));
+    }
+  });
+
+  setTimeout(() => {
+    if (synActive) return;
+    const mChBtn = document.getElementById('mCh');
+    const btnPr = document.getElementById('btnPressedStaff');
+    if (mChBtn && !mChBtn.textContent.includes('OFF')) mChBtn.click();
+    if (btnPr && !btnPr.textContent.includes('Sir')) {
+      for (let i = 0; i < 4; i++) {
+        if (btnPr.textContent.includes('Sir')) break;
+        btnPr.click();
+      }
+    }
+  }, 220);
 })();
 </script>
+  
+
   
 
   
