@@ -300,7 +300,8 @@ function toggleMetro(){metroOn=!metroOn;const b=document.getElementById('metroBt
 function chgBpm(d){metroBpm=Math.max(40,Math.min(200,metroBpm+d));document.getElementById('bpmLbl').textContent=metroBpm+' BPM';saveData();if(metroOn){clearInterval(metroTmr);metroTmr=setInterval(tickMetro,Math.round(60000/metroBpm))}}
 function setLvl(l){lvl=l;Array.of(1,2,3).forEach(x=>document.getElementById('lv'+x).classList.toggle('on',x===l));saveData();buildDeck()}
 function setMode(m){mode=m;document.getElementById('mCh').classList.toggle('on',m==='CH');document.getElementById('mPr').classList.toggle('on',m==='PR');document.getElementById('mSc').classList.toggle('on',m==='SC');document.getElementById('mFl').classList.toggle('on',m==='FL');document.getElementById('progBox').style.display=(m==='PR'||m==='SC')?'flex':'none';if(m!=='FL'){cancelAnimationFrame(flowReq);flowReq=null;flowX=170}buildDeck()}
-function setHand(h){hand=h;Array.of('L','R','B').forEach(x=>document.getElementById('h'+x).classList.toggle('on',x===h));document.getElementById('row1H').style.display=h==='B'?'none':'flex';document.getElementById('row2H').style.display=h==='B'?'block':'none';const svg=document.getElementById('staff');if(h==='B'){svg.classList.add('grand');svg.setAttribute('viewBox','0 0 320 185');cl='T'}else{svg.classList.remove('grand');svg.setAttribute('viewBox','0 10 320 130');cl=h==='R'?'T':'B'}const r1=document.getElementById('rMin'),r2=document.getElementById('rMax');if(cl==='T'){r1.min=48;r1.max=84;r2.min=48;r2.max=84;r1.value=57;r2.value=84}else{r1.min=36;r1.max=67;r2.min=36;r2.max=67;r1.value=36;r2.value=64}updR(0);saveData();buildDeck()}
+function setHand(h){hand=h;Array.of('L','R','B').forEach(x=>document.getElementById('h'+x).classList.toggle('on',x===h));document.getElementById('row1H').style.display=h==='B'?'none':'flex';document.getElementById('row2H').style.display=h==='B'?'block':'none';const svg=document.getElementById('staff');if(h==='B'){svg.classList.add('grand');svg.setAttribute('viewBox','-20 0 400 230');cl='T'}else{svg.classList.remove('grand');svg.setAttribute('viewBox','-20 0 400 135');cl=h==='R'?'T':'B'}const r1=document.getElementById('rMin'),r2=document.getElementById('rMax');if(cl==='T'){r1.min=48;r1.max=84;r2.min=48;r2.max=84;r1.value=57;r2.value=84}else{r1.min=36;r1.max=67;r2.min=36;r2.max=67;r1.value=36;r2.value=64}updR(0);saveData();buildDeck()}
+  
 function updR(pv){let a=parseInt(document.getElementById('rMin').value),b=parseInt(document.getElementById('rMax').value);if(a>b){const t=a;a=b;b=t}mn=a;mx=b;document.getElementById('rMinL').textContent=mName(mn);document.getElementById('rMaxL').textContent=mName(mx);const lo=cl==='T'?48:36,hi=cl==='T'?84:67,p1=((mn-lo)/(hi-lo))*100,p2=((mx-lo)/(hi-lo))*100;document.getElementById('rFill').style.left=Math.max(0,p1)+'%';document.getElementById('rFill').style.width=Math.min(100,p2-p1)+'%';if(pv)buildDeck()}
 function stepR(w,d){const el=document.getElementById(w===0?'rMin':'rMax');el.value=parseInt(el.value)+d;updR(1)}
 function setPreset(a,b){document.getElementById('rMin').value=a;document.getElementById('rMax').value=b;updR(1)}
@@ -1374,12 +1375,7 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
   document.body.style.paddingTop = '52px';
   const staffSvg = document.getElementById('staff');
   if (staffSvg) {
-    const fixBox2 = () => {
-      if (staffSvg.classList.contains('grand')) staffSvg.setAttribute('viewBox', '0 -16 320 202');
-      else staffSvg.setAttribute('viewBox', '0 -16 320 156');
-    };
-    fixBox2();
-    new MutationObserver(fixBox2).observe(staffSvg, { attributes: true, attributeFilter: ['class'] });
+
   }
 
   // 2. Corectare poziție note în Cheia Fa (C4 = prima linie ajutătoare de sus, st = 10)
