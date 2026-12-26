@@ -2651,6 +2651,152 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     }
   }, 220);
 })();
+ // ==================== ANTRENAMENT 2 MÂINI (PAS CU PAS) + BUCLĂ REPETIȚIE ACORD GREU ====================
+(function initTwoHandAndRepeatTrainer() {
+  let twoHandStepMode = localStorage.getItem('pm_2h_step') !== '0';
+  let repeatHardMode = false;
+  let repeatRemaining = 0;
+  let subStage = 0; // 0 = Stânga, 1 = Dreapta, 2 = Ambele Împreună
+  let fullTargetNotes = [];
+  let fullTitle = '';
+  let fullInfo = '';
+  let stageHits = new Set();
+  let stageAdvancing = false;
+
+  const bar = document.createElement('div');
+  bar.style.cssText = 'display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px auto;';
+
+  const btn2H = document.createElement('button');
+  const btnRep = document.createElement('button');
+
+  const paintTrainerBtns = () => {
+    btn2H.textContent = twoHandStepMode ? '🤝 Pas cu Pas 2M: ON' : '🤝 Pas cu Pas 2M: OFF';
+    btn2H.style.cssText = `padding:8px 11px;border:none;border-radius:10px;font-weight:700;font-size:12px;cursor:pointer;background:${twoHandStepMode ? '#16a34a' : '#e2e8f0'};color:${twoHandStepMode ? '#fff' : '#1e293b'};`;
+
+    if (repeatHardMode) {
+      btnRep.textContent = '🔁 Buclă Acord: ON (Infinit)';
+      btnRep.style.cssText = 'padding:8px 11px;border:none;border-radius:10px;font-weight:700;font-size:12px;cursor:pointer;background:#dc2626;color:#fff;';
+    } else if (repeatRemaining > 0) {
+      btnRep.textContent = `🔁 Mai repetă: ${repeatRemaining}x`;
+      btnRep.style.cssText = 'padding:8px 11px;border:none;border-radius:10px;font-weight:700;font-size:12px;cursor:pointer;background:#f59e0b;color:#fff;';
+    } else {
+      btnRep.textContent = '🔁 Repetă Acordul (x3)';
+      btnRep.style.cssText = 'padding:8px 11px;border:none;border-radius:10px;font-weight:700;font-size:12px;cursor:pointer;background:#e2e8f0;color:#1e293b;';
+    }
+  };
+  paintTrainerBtns();
+
+  bar.appendChild(btn2H);
+  bar.appendChild(btnRep);
+
+  const infoEl = document.getElementById('cinfo');
+  if (infoEl && infoEl.parentElement) {
+    infoEl.parentElement.insertBefore(bar, infoEl.nextSibling);
+  }
+
+  const setupCurrentStage = (withAudio) => {
+    if (!curObj || !fullTargetNotes.length) return;
+    stageHits.clear();
+    stageAdvancing = false;
+    const leftNotes = fullTargetNotes.filter(n => n.clef === 'B' || n.m < 60);
+    const rightNotes = fullTargetNotes.filter(n => n.clef === 'T' && n.m >= 60);
+
+    if (twoHandStepMode && hand === 'B' && leftNotes.length && rightNotes.length) {
+      if (subStage === 0) {
+        cur = leftNotes;
+        document.getElementById('cname').textContent = fullTitle + ' — [1/3: STÂNGA]';
+        document.getElementById('cinfo').textContent = 'Apasă doar mâna STÂNGĂ • ' + fullInfo;
+      } else if (subStage === 1) {
+        cur = rightNotes;
+        document.getElementById('cname').textContent = fullTitle + ' — [2/3: DREAPTA]';
+        document.getElementById('cinfo').textContent = 'Apasă doar mâna DREAPTĂ • ' + fullInfo;
+      } else {
+        subStage = 2;
+        cur = fullTargetNotes;
+        document.getElementById('cname').textContent = fullTitle + ' — [3/3: ÎMPREUNĂ]';
+        document.getElementById('cinfo').textContent = 'Ambele mâini simultan! • ' + fullInfo;
+      }
+    } else {
+      subStage = 2;
+      cur = fullTargetNotes;
+      document.getElementById('cname').textContent = fullTitle;
+      document.getElementById('cinfo').textContent = fullInfo;
+    }
+    paintTrainerBtns();
+    if (typeof rst === 'function') rst();
+    if (withAudio && typeof play === 'function') play();
+  };
+
+  btn2H.onclick = () => {
+    twoHandStepMode = !twoHandStepMode;
+    localStorage.setItem('pm_2h_step', twoHandStepMode ? '1' : '0');
+    subStage = 0;
+    setupCurrentStage(false);
+  };
+
+  btnRep.onclick = () => {
+    if (!repeatHardMode && repeatRemaining === 0) {
+      repeatRemaining = 3;
+    } else if (repeatRemaining > 0) {
+      repeatRemaining = 0;
+      repeatHardMode = true;
+    } else {
+      repeatHardMode = false;
+      repeatRemaining = 0;
+    }
+    paintTrainerBtns();
+  };
+
+  // Interceptăm hit() pentru a avansa lin între Pas 1 (Stânga) -> Pas 2 (Dreapta) -> Pas 3 (Împreună)
+  const _prevHit2H = hit;
+  hit = function(pc, midi, fr, el, fromMidi) {
+    _prevHit2H(pc, midi, fr, el, fromMidi);
+    if (!stageAdvancing && twoHandStepMode && hand === 'B' && subStage < 2 && Array.isArray(cur) && cur.length > 0) {
+      const targetMidi = typeof midi === 'number' ? midi : null;
+      if (targetMidi !== null && cur.some(n => n.m === targetMidi)) {
+        stageHits.add(targetMidi);
+      }
+      if (cur.every(n => stageHits.has(n.m))) {
+        stageAdvancing = true;
+        subStage++;
+        setTimeout(() => setupCurrentStage(true), 380);
+      }
+    }
+  };
+
+  // Interceptăm nextCard() pentru a relua același acord când bucla de repetiție este activă
+  const _prevNextCard2H = nextCard;
+  nextCard = function() {
+    if ((repeatHardMode || repeatRemaining > 0) && curObj && fullTargetNotes.length) {
+      if (!repeatHardMode && repeatRemaining > 0) repeatRemaining--;
+      subStage = 0;
+      setupCurrentStage(true);
+      return;
+    }
+    _prevNextCard2H();
+    if (curObj && Array.isArray(curObj.ns)) {
+      fullTargetNotes = [...curObj.ns];
+      fullTitle = curObj.nm;
+      fullInfo = curObj.info;
+      subStage = 0;
+      setupCurrentStage(false);
+    } else {
+      fullTargetNotes = [];
+    }
+  };
+
+  // Inițializare pe cardul deja afișat la pornire
+  setTimeout(() => {
+    if (curObj && Array.isArray(curObj.ns)) {
+      fullTargetNotes = [...curObj.ns];
+      fullTitle = curObj.nm;
+      fullInfo = curObj.info;
+      subStage = 0;
+      setupCurrentStage(false);
+    }
+  }, 150);
+})();
+ 
 </script>
   
 
