@@ -2796,6 +2796,15 @@ tone=function(f,d,u=1.8){if(!realBuf){const s=localStorage.getItem('saved_piano_
     }
   }, 150);
 })();
+// Dezactivează aprinderea automată portocalie (hint) de pe clape; merge doar dacă apeși tu butonul „Hint”
+window._allowManualHint = false;
+const _origGiveHint = giveHint;
+giveHint = function() { window._allowManualHint = true; _origGiveHint(); setTimeout(() => { window._allowManualHint = false; }, 100); };
+const _origAddClass = DOMTokenList.prototype.add;
+DOMTokenList.prototype.add = function(...tokens) {
+  if (tokens.includes('hint') && !window._allowManualHint) return;
+  return _origAddClass.apply(this, tokens);
+};
  
 </script>
   
